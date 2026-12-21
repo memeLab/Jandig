@@ -15,8 +15,6 @@ from pymarker import generate_marker_from_image, remove_borders_from_image
 
 log = logging.getLogger(__name__)
 
-log = logging.getLogger(__name__)
-
 BLACK_BORDER_PERCENTAGE = 20
 WHITE_BORDER_PERCENTAGE = 3
 INNER_BORDER_PERCENTAGE = 2
@@ -152,7 +150,7 @@ def delete_marker_files(marker):
         try:
             field.delete(save=False)
         except Exception:
-            pass
+            log.exception("Failed to delete marker file: %s", field.name)
 
 
 def _save_to_storage(storage, path, content_bytes):
@@ -161,7 +159,7 @@ def _save_to_storage(storage, path, content_bytes):
         if storage.exists(path):
             storage.delete(path)
     except Exception:
-        pass
+        log.exception("Failed to delete existing file at path: %s", path)
     storage.save(path, ContentFile(content_bytes))
 
 

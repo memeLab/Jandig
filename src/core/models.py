@@ -326,6 +326,7 @@ class Object(ContentMixin, models.Model):
             try:
                 _, files = storage.listdir(folder)
             except Exception:
+                log.exception("Failed to list directory %s", folder)
                 return
             base = prefix  # e.g. "source"
             for f in files:
@@ -335,7 +336,10 @@ class Object(ContentMixin, models.Model):
                         try:
                             storage.delete(full_path)
                         except Exception:
-                            pass
+                            log.exception(
+                                "Failed to delete stale file: %s",
+                                full_path,
+                            )
 
         def _move(field, target_path):
             nonlocal changed
@@ -350,12 +354,12 @@ class Object(ContentMixin, models.Model):
                 if storage.exists(old_path):
                     storage.delete(old_path)
             except Exception:
-                pass
+                log.exception("Failed to delete old path: %s", old_path)
             try:
                 if storage.exists(target_path):
                     storage.delete(target_path)
             except Exception:
-                pass
+                log.exception("Failed to delete target path: %s", target_path)
             storage.save(target_path, CF(content))
             field.name = target_path
             changed = True

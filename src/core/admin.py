@@ -207,7 +207,7 @@ def _save_to_storage(storage, path, content_bytes):
         if storage.exists(path):
             storage.delete(path)
     except Exception:
-        pass
+        log.exception("Failed to delete existing file at path: %s", path)
     storage.save(path, ContentFile(content_bytes))
 
 
