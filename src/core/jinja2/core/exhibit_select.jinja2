@@ -1,4 +1,4 @@
-{% extends '/core/focused_layout.jinja2' %}
+{% extends "/core/focused_layout.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static ('css/signup.css') }}">
     <link rel="stylesheet" href="{{ static ('css/exhibit-detail.css') }}">
@@ -14,9 +14,7 @@
         </div>
         <div class="exhibit-form">
             <h2>{{ _("Choose the Exhibition you're seeing") }}</h2>
-            <form class="search-area"
-                  action="{{ url('exhibit_select') }}"
-                  method="get">
+            <form class="search-area" action="{{ url('exhibit_select') }}" method="get">
                 <label for="search-box">{{ _("Filter by name") }}</label>
                 <input type="text"
                        id="search-box"

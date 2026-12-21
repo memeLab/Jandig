@@ -1,4 +1,4 @@
-{% extends '/core/home.jinja2' %}
+{% extends "/core/home.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static('css/warning.css') }}">
     <link rel="stylesheet" href="{{ static ('css/upload.css') }}">
@@ -56,7 +56,9 @@
                                    title="{{ _('Choose the Audio Description File') }}"
                                    id="id_audio_description"
                                    style="height: auto">
-                            <p style="font-size: small; text-align: left; padding: 0 10px">{{ _("optional") }} (.mp3, .ogg, .wav)</p>
+                            <p style="font-size: small;
+                                      text-align: left;
+                                      padding: 0 10px">{{ _("optional") }} (.mp3, .ogg, .wav)</p>
                         </div>
                         {{ form.visible_fields()[4] .errors }}
                         <p class="form-options">
@@ -398,4 +400,4 @@
 
             </script>
         </section>
-    {% endblock %}
+{% endblock %}

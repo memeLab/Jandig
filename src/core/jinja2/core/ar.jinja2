@@ -23,8 +23,7 @@
         <script src="{{ static('js/ar.js') }}"></script>
         <script async
                 src="{{ static('libs/opencv-4.13.0.js') }}"
-                onload="MarkOpenCvReady();"
-                type="text/javascript"></script>
+                onload="MarkOpenCvReady();"></script>
     </head>
     <body>
         <div id="ar-loading">
@@ -48,11 +47,11 @@
         </div>
         {% for id, artwork in enumerate(artworks) %}
             <ar-marker id="marker-{{ id }}" src="{{ artwork.marker.marker_img.url }}">
-            {% if artwork.augmented.file_extension == 'gif' %}
+            {% if artwork.augmented.file_extension == "gif" %}
                 <ar-content id="content-{{ id }}" src="{{ artwork.augmented.spritesheet_file.url }}" type="spritesheet" metadata="{{ artwork.augmented.spritesheet_metadata.url }}"></ar-content>
-            {% elif artwork.augmented.file_extension == 'mp4' %}
+            {% elif artwork.augmented.file_extension == "mp4" %}
                 <ar-content id="content-{{ id }}" src="{{ artwork.augmented.source.url }}" type="video"></ar-content>
-            {% elif artwork.augmented.file_extension == 'png' %}
+            {% elif artwork.augmented.file_extension == "png" %}
                 <ar-content id="content-{{ id }}" src="{{ artwork.augmented.source.url }}" type="image"></ar-content>
             {% endif %}
             </ar-marker>

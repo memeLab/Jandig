@@ -20,9 +20,7 @@
             <a class="button" href="{{ url('home') }}">{{ _("Back to Jandig") }}</a>
         {% else %}
             <h1>{{ _("Report a bug or request a feature") }}</h1>
-            <p>
-                {{ _("Found something broken, or missing? Tell us here — no GitHub account needed.") }}
-            </p>
+            <p>{{ _("Found something broken, or missing? Tell us here — no GitHub account needed.") }}</p>
             <form method="post" enctype="multipart/form-data" novalidate>
                 {{ csrf_input }}
                 {% for field in form %}

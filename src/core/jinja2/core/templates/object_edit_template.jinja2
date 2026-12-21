@@ -17,10 +17,5 @@
     {% endif %}
     <br>
 {% endif %}
-<input type="{{ widget.type }}"
-       name="{{ widget.name }}"
-       {% for name, value in widget.attrs.items() %} {% if value %} {{ name }} {% if value != "False" %}="{{ value }}"{% endif %}
-       {% endif %}
-       {% endfor %}
-       style="height: auto">
+<input type="{{ widget.type }}" name="{{ widget.name }}" {% for name, value in widget.attrs.items() %} {% if value %} {{ name }} {% if value != "False" %}="{{ value }}"{% endif %} {% endif %} {% endfor %} style="height: auto">
 <p style="font-size: small; text-align: left; padding: 0 10px">(.png, .gif, .glb, .mp4)</p>

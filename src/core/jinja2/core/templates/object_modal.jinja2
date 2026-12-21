@@ -13,7 +13,7 @@
             {% endif %}
             <h1 id="modal-title">{{ ar_object.title }}</h1>
         </div>
-        <p id="element-author">{{ "{} {}".format(_("Author:") ,ar_object.author)}}</p>
+        <p id="element-author">{{ "{} {}".format(_("Author:") ,ar_object.author) }}</p>
         <p id="element-upload-info">
             {{ _("Uploaded by") }}
             {% set author_username = ar_object.owner.user.username %}
@@ -89,7 +89,9 @@
                 </audio>
             {% endif %}
             <p id="element-download">
-                <a id="png-download" href="{{ ar_object.source.url }}" download>{{ "{} ({})".format(_("Download File") , ar_object.file_size | filesizeformat)}}</a>
+                <a id="png-download"
+                   href="{{ ar_object.source.url }}"
+                   download>{{ "{} ({})".format(_("Download File") , ar_object.file_size | filesizeformat) }}</a>
             </p>
         </div>
     </div>

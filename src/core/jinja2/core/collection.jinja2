@@ -1,4 +1,4 @@
-{% extends '/core/home.jinja2' %}
+{% extends "/core/home.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static('css/repository-list.css') }}">
     <link rel="stylesheet" href="{{ static ('css/generic-modal.css') }}">
@@ -6,8 +6,7 @@
     <script src="{{ static('js/modal.js') }}"></script>
 {% endblock %}
 {% block content %}
-    {% block subcontent %}
-    {% endblock %}
+    {% block subcontent %}{% endblock %}
     <section class="profile-options-flex">
         <div class="container">
             {% if seeall == True %}
@@ -35,7 +34,7 @@
                 ("marker",markers, "titMrk"),
                 ("object",objects, "titObj"),
                 ("sound",sounds, "titObj")
-                ]
+            ]
                 %}
                 {% if repository_list %}
                     {% set heading, see_all_label = {
@@ -46,13 +45,12 @@
                         "object": (_("Jandig Objects"), _("All Objects")),
                         "sound": (_("Jandig Sounds"), _("All Sounds")),
                     }[element_type] %}
-                    <h1 class={{ class_type }} style="font-size: 1.5em;">{{ heading }}
-                    </h1>
+                    <h1 class="{{ class_type }}" style="font-size: 1.5em;">{{ heading }}</h1>
                     {% with repository_list = repository_list, element_type=element_type %}
                         {% include "core/components/item-list.jinja2" %}
                     {% endwith %}
                     {% if seeall == False %}
-                        <a href = "/see_all/?which={{ element_type }}" class="seeall">{{ see_all_label }}</a>
+                        <a href="/see_all/?which={{ element_type }}" class="seeall">{{ see_all_label }}</a>
                     {% endif %}
                     {% if seeall == True %}
                         <nav>
@@ -67,27 +65,27 @@
                                                 {{ page_number }}
                                                 <span class="sr-only"></span>
                                             </div>
-                                        {% else %}
-                                            <div class="useful-links">
-                                                <a class="page-link"
-                                                   href="?which={{ element_type }}&page={{ page_number }}{% if search %}&search={{ search | urlencode }}{% endif %}">
-                                                    {{ page_number }}
-                                                </a>
-                                            </div>
-                                        {% endif %}
-                                    {% endfor %}
-                                </div>
-                            </nav>
-                        {% endif %}
+                                    {% else %}
+                                        <div class="useful-links">
+                                            <a class="page-link"
+                                               href="?which={{ element_type }}&page={{ page_number }}{% if search %}&search={{ search | urlencode }}{% endif %}">
+                                                {{ page_number }}
+                                            </a>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </nav>
                     {% endif %}
-                {% endfor %}
-                {% if not no_matches and not ar_exhibits and not mr_exhibits and not artworks and not markers and not objects and not sounds %}
-                    <h1 class="titObj" style="font-size: 1em;">
-                        {{ _("We found no content on your Collection, try uploading an object.") }}
-                    </h1>
                 {% endif %}
-                <section id="modal" class="modal">
-                </section>
-            </div>
-        </section>
-    {% endblock %}
+            {% endfor %}
+            {% if not no_matches and not ar_exhibits and not mr_exhibits and not artworks and not markers and not objects and not sounds %}
+                <h1 class="titObj" style="font-size: 1em;">
+                    {{ _("We found no content on your Collection, try uploading an object.") }}
+                </h1>
+            {% endif %}
+            <section id="modal" class="modal">
+            </section>
+        </div>
+    </section>
+{% endblock %}

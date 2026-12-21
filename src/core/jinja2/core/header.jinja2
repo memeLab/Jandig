@@ -12,7 +12,9 @@
             {% if request.user.is_authenticated %}
                 <div class="user-menu-wrapper">
                     <span class="welcome-text">{{ _("Welcome,") }}</span>
-                    <button id="user-menu-btn" type="button" class="user-menu-button">{{ request.user.username }} ▾</button>
+                    <button id="user-menu-btn"
+                            type="button"
+                            class="user-menu-button">{{ request.user.username }} ▾</button>
                     <div id="user-menu-list" class="user-menu-list">
                         <a href="{{ url('profile') }}" class="user-menu-option">{{ _("My Creations") }}</a>
                         <a href="{{ url('edit-profile') }}" class="user-menu-option">{{ _("Edit profile") }}</a>
