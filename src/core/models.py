@@ -413,7 +413,9 @@ class Object(ContentMixin, models.Model):
         """
         checks if the Object is a video by checking the file extension.
         """
-        return bool(self.source.name.endswith(".mp4") or self.source.name.endswith(".webm"))
+        return bool(
+            self.source.name.endswith(".mp4") or self.source.name.endswith(".webm")
+        )
 
     @property
     def is_3d(self):
@@ -634,16 +636,14 @@ def artwork_post_save(sender, instance, **kwargs):
         Marker.objects.filter(pk=marker.pk).update(is_used_by_other_user=True)
 
     augmented = Object.objects.get(pk=instance.augmented_id)
-    if instance.author_id != augmented.owner_id:
-        if not augmented.is_used_by_other_user:
-            Object.objects.filter(pk=augmented.pk).update(is_used_by_other_user=True)
+    if instance.author_id != augmented.owner_id and not augmented.is_used_by_other_user:
+        Object.objects.filter(pk=augmented.pk).update(is_used_by_other_user=True)
 
     # Update is_used_by_other_user for current sound
     if instance.sound_id:
         sound = Sound.objects.get(pk=instance.sound_id)
-        if instance.author_id != sound.owner_id:
-            if not sound.is_used_by_other_user:
-                Sound.objects.filter(pk=sound.pk).update(is_used_by_other_user=True)
+        if instance.author_id != sound.owner_id and not sound.is_used_by_other_user:
+            Sound.objects.filter(pk=sound.pk).update(is_used_by_other_user=True)
 
     # If marker changed, check if the old one is still in use
     old_marker_id = getattr(instance, "_old_marker_id", None)

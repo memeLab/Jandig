@@ -334,7 +334,7 @@ if not USE_GRANIAN:
     STATIC_ROOT = os.path.join(ROOT_DIR, "static")
     MEDIA_ROOT = os.path.join(ROOT_DIR, "media")
 else:
-    USE_MINIO = os.getenv("USE_MINIO", False)
+    USE_MINIO = env("USE_MINIO", False)
 
 if USE_MINIO:
     AWS_S3_ENDPOINT_URL = os.getenv("MINIO_S3_ENDPOINT_URL", "http://storage:9000")

@@ -143,14 +143,16 @@ class UploadObjectForm(forms.ModelForm):
         if error := upload_size_error(file, OBJECT_KIND_BY_EXTENSION[extension]):
             raise forms.ValidationError(error)
         # Object already exists, we need to check if it's being used by another user
-        if self.instance.pk:
-            if file_has_changed(file, self.instance.source):
-                if self.instance.is_used_by_other_user:
-                    raise forms.ValidationError(
-                        _(
-                            "This object is being used by another user. You cannot change the source file."
-                        )
-                    )
+        if (
+            self.instance.pk
+            and file_has_changed(file, self.instance.source)
+            and self.instance.is_used_by_other_user
+        ):
+            raise forms.ValidationError(
+                _(
+                    "This object is being used by another user. You cannot change the source file."
+                )
+            )
 
         return file
 
@@ -590,14 +592,16 @@ class SoundForm(forms.ModelForm):
             raise forms.ValidationError(error)
 
         # Sound already exists, we need to check if it's being used by another user
-        if self.instance.pk:
-            if file_has_changed(file, self.instance.file):
-                if self.instance.is_used_by_other_user:
-                    raise forms.ValidationError(
-                        _(
-                            "This sound is being used by another user. You cannot change the source file."
-                        )
-                    )
+        if (
+            self.instance.pk
+            and file_has_changed(file, self.instance.file)
+            and self.instance.is_used_by_other_user
+        ):
+            raise forms.ValidationError(
+                _(
+                    "This sound is being used by another user. You cannot change the source file."
+                )
+            )
 
         return file
 
