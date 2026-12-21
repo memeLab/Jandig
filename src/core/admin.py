@@ -2,9 +2,11 @@ import json
 import logging
 from io import BytesIO
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.contrib import admin, messages
 from django.core.files import File
 from django.core.files.base import ContentFile
+from django.db import DatabaseError
 from django.db.models import Count
 from django.utils.html import format_html
 from PIL import Image
@@ -193,7 +195,14 @@ def generate_spritesheets(modeladmin, request, queryset):
             obj.spritesheet_metadata.name = metadata_path
 
             obj.save()
-        except Exception as e:
+        except (
+            OSError,
+            ValueError,
+            Image.DecompressionBombError,
+            DatabaseError,
+            BotoCoreError,
+            ClientError,
+        ) as e:
             modeladmin.message_user(
                 request,
                 f"Failed to generate spritesheet for Object {obj.pk}: {e}",
@@ -261,23 +270,23 @@ class ObjectAdmin(BaseMarkerObjectAdmin):
             try:
                 thumbnail = obj.thumbnail if obj.is_3d else None
                 with obj.source.open("rb") as f:
-                    thumb_file = None
                     if thumbnail:
-                        try:
-                            thumb_file = thumbnail.open("rb")
-                        except Exception:
-                            thumb_file = None
-
-                    dims = extract_dimensions(f, obj.file_extension, thumb_file)
-
-                    if thumb_file:
-                        thumb_file.close()
+                        with thumbnail.open("rb") as thumb_file:
+                            dims = extract_dimensions(f, obj.file_extension, thumb_file)
+                    else:
+                        dims = extract_dimensions(f, obj.file_extension)
 
                 if dims:
                     obj.width, obj.height = dims
                     obj.save(update_fields=["width", "height"])
                     updated += 1
-            except Exception as e:
+            except (
+                OSError,
+                ValueError,
+                DatabaseError,
+                BotoCoreError,
+                ClientError,
+            ) as e:
                 self.message_user(
                     request,
                     f"Failed for Object {obj.pk}: {e}",

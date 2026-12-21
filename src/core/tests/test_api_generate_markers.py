@@ -1,8 +1,11 @@
 """Test using the marker API for Jandig Markers"""
 
+from unittest.mock import patch
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from pymarker.exceptions import BlackBorderSizeError
 
 from core.tests.utils import (
     SQUARE_SVG,
@@ -41,6 +44,31 @@ class TestGenerateMarkerAPI(TestCase):
         assert "data:image/png;base64," in response.content.decode()
         assert len(response.content) > 1000  # Ensure some content is returned
         assert response.content.decode().startswith("<img src=")
+
+    def test_marker_error_is_reported(self):
+        with (
+            patch(
+                "core.views.api_views.generate_marker_from_image",
+                side_effect=BlackBorderSizeError("invalid border"),
+            ),
+            open(EXAMPLE_MARKER_PATH, "rb") as image_file,
+        ):
+            response = self.client.post(
+                reverse("markergenerator"), {"source": image_file}
+            )
+        assert response.status_code == 500
+        assert response.data["error"] == "Error generating marker: invalid border"
+
+    def test_unexpected_marker_error_propagates(self):
+        with (
+            patch(
+                "core.views.api_views.generate_marker_from_image",
+                side_effect=RuntimeError("unexpected"),
+            ),
+            open(EXAMPLE_MARKER_PATH, "rb") as image_file,
+            self.assertRaisesRegex(RuntimeError, "unexpected"),
+        ):
+            self.client.post(reverse("markergenerator"), {"source": image_file})
 
     def test_post_with_svg_returns_a_preview(self):
         svg = SimpleUploadedFile("marker.svg", SQUARE_SVG, content_type="image/svg+xml")

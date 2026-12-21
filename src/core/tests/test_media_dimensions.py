@@ -1,8 +1,13 @@
 from io import BytesIO
+from unittest.mock import MagicMock
 
+from django.contrib import admin
+from django.test import SimpleTestCase
 from PIL import Image
 
+from core.admin import ObjectAdmin
 from core.media_dimensions import extract_dimensions
+from core.models import Object
 
 
 def _make_png(width, height):
@@ -121,3 +126,21 @@ class TestExtractDimensionsEdgeCases:
         buf.seek(0)
         extract_dimensions(buf, "mp4")
         assert buf.tell() == 0
+
+
+class TestPopulateDimensionsAdmin(SimpleTestCase):
+    def test_missing_thumbnail_is_reported_and_next_object_is_processed(self):
+        broken = MagicMock(pk=1, is_3d=True, file_extension="glb")
+        broken.source.open.return_value = BytesIO(b"glb")
+        broken.thumbnail.open.side_effect = FileNotFoundError("missing thumbnail")
+        valid = MagicMock(pk=2, is_3d=False, file_extension="png")
+        valid.source.open.return_value = _make_png(10, 20)
+        modeladmin = ObjectAdmin(Object, admin.site)
+        modeladmin.message_user = MagicMock()
+
+        modeladmin.populate_dimensions(None, [broken, valid])
+
+        assert "missing thumbnail" in modeladmin.message_user.call_args_list[0].args[1]
+        broken.save.assert_not_called()
+        valid.save.assert_called_once_with(update_fields=["width", "height"])
+        assert (valid.width, valid.height) == (10, 20)

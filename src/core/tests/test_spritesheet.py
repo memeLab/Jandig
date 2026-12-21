@@ -2,12 +2,14 @@
 
 import io
 import math
+from unittest.mock import MagicMock, patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
+from core.admin import generate_spritesheets
 from src.core.spritesheet_converter import gif_to_spritesheet
 from users.models import Profile, User
 
@@ -164,8 +166,36 @@ class TestGifToSpritesheet(TestCase):
         fake_file = io.BytesIO(b"not an image at all")
         fake_file.seek(0)
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(UnidentifiedImageError):
             gif_to_spritesheet(fake_file)
+
+
+class TestGenerateSpritesheetsAdmin(SimpleTestCase):
+    def test_missing_source_is_reported_and_next_object_is_processed(self):
+        broken = MagicMock(pk=1)
+        broken.source.open.side_effect = FileNotFoundError("missing GIF")
+        valid = MagicMock(pk=2)
+        valid.source.open.return_value = _make_gif()
+        queryset = MagicMock()
+        queryset.filter.return_value = [broken, valid]
+        modeladmin = MagicMock()
+
+        with patch("core.admin._save_to_storage") as save:
+            generate_spritesheets(modeladmin, None, queryset)
+
+        modeladmin.message_user.assert_called_once()
+        assert "missing GIF" in modeladmin.message_user.call_args.args[1]
+        assert save.call_count == 2
+        valid.save.assert_called_once()
+
+    def test_unexpected_error_is_not_swallowed(self):
+        obj = MagicMock()
+        obj.source.open.side_effect = RuntimeError("unexpected")
+        queryset = MagicMock()
+        queryset.filter.return_value = [obj]
+
+        with self.assertRaisesRegex(RuntimeError, "unexpected"):
+            generate_spritesheets(MagicMock(), None, queryset)
 
 
 class TestConvertSpritesheetEndpoint(TestCase):

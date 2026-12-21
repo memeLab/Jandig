@@ -7,6 +7,7 @@ from PIL import Image, UnidentifiedImageError
 from pymarker import (
     generate_marker_from_image,
 )  # Assuming Pymarker is the correct import
+from pymarker.exceptions import BlackBorderSizeError, WhiteBorderSizeError
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -45,8 +46,8 @@ class MarkerGeneratorAPIView(APIView):
                 inner_border_percentage=INNER_BORDER_PERCENTAGE if inner_border else 0,
             )
             return transformed_image
-        except Exception as e:
-            raise ValueError(f"Error generating marker: {e!s}")
+        except (OSError, ValueError, BlackBorderSizeError, WhiteBorderSizeError) as e:
+            raise ValueError(f"Error generating marker: {e!s}") from e
 
     def post(self, request, *args, **kwargs):
         if "source" not in request.FILES:
@@ -124,7 +125,7 @@ class MarkerGeneratorAPIView(APIView):
                 ),
                 status=status.HTTP_200_OK,
             )
-        except Exception as e:
+        except (OSError, ValueError) as e:
             return Response(
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

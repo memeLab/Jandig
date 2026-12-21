@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 from django.core.files.storage import default_storage
 from django.test import TestCase
 from django.urls import reverse
+from inmemorystorage.storage import PathDoesNotExist
 from rest_framework import status
 
 from core.models import Object, ObjectExtensions
@@ -313,9 +316,17 @@ class TestObjectEditCrossType(TestCase):
         """List all files in the object's storage folder."""
         try:
             _, files = default_storage.listdir(f"objects/{pk}")
-        except Exception:
+        except (FileNotFoundError, PathDoesNotExist):
             files = []
         return set(files)
+
+    def test_missing_folder_is_empty_but_other_errors_propagate(self):
+        assert self._files_in_folder("missing") == set()
+        with (
+            patch.object(default_storage, "listdir", side_effect=PermissionError),
+            self.assertRaises(PermissionError),
+        ):
+            self._files_in_folder("missing")
 
     def _upload_gif_with_spritesheet(self):
         """Upload a GIF object with spritesheet via the upload view."""
