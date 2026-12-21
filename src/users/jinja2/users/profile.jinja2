@@ -1,4 +1,4 @@
-{% extends '/core/home.jinja2' %}
+{% extends "/core/home.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static ('css/profile.css') }}">
     <link rel="stylesheet" href="{{ static ('css/create_box.css') }}">
@@ -9,8 +9,7 @@
     <script src="{{ static('js/action-menu.js') }}"></script>
 {% endblock %}
 {% block content %}
-    {% block subcontent %}
-    {% endblock %}
+    {% block subcontent %}{% endblock %}
     <section class="profile-options-flex">
         <div class="container">
             {% with markers=markers, objects=objects, exhibits=exhibits, artworks=artworks %}

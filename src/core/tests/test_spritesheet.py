@@ -103,7 +103,7 @@ class TestGifToSpritesheet(TestCase):
     def test_transparency_preserved(self):
         """Test that transparency is preserved in the spritesheet."""
         gif_file = _make_gif(frames_count=4, frame_size=(10, 10), transparent=True)
-        png_bytes, metadata = gif_to_spritesheet(gif_file)
+        png_bytes, _metadata = gif_to_spritesheet(gif_file)
 
         img = Image.open(io.BytesIO(png_bytes))
         # PNG should have transparency info

@@ -616,8 +616,7 @@ def get_element(request):
             if element_type != "object" and element_type != "sound"
             else settings.OBJECT_MODAL_PAGE_SIZE,
         )
-        if page > paginator.num_pages:
-            page = paginator.num_pages
+        page = min(page, paginator.num_pages)
         repository_list = paginator.get_page(page)
 
         return render(

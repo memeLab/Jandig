@@ -24,29 +24,29 @@
             </b>
             <br />
             {{ artworks_qty }} {{ _(" Artworks") }}
-        {% else %}
-            <div class="bdgArt empty">
-                <b>
-                    {{ _("No Artworks yet.") }}
-                </b>
-                <br />
-                <a class="" href="{{ url('create-artwork') }}">{{ _("Create your first!") }}</a>
-            {% endif %}
-        </div>
-        {% if exhibits_qty %}
-            <div class="bdgCur">
-                <b>
-                    {{ _("Jandig Curator") }}
-                </b>
-                <br />
-                {{ exhibits_qty }} {{ _(" Exhibits") }}
-            {% else %}
-                <div class="bdgCur empty">
-                    <b>
-                        {{ _("No Exhibitions yet.") }}
-                    </b>
-                    <br />
-                    <a class="" href="{{ url('create-ar-exhibit') }}">{{ _("Create your first!") }}</a>
-                {% endif %}
-            </div>
-        </section>
+    {% else %}
+        <div class="bdgArt empty">
+            <b>
+                {{ _("No Artworks yet.") }}
+            </b>
+            <br />
+            <a class="" href="{{ url('create-artwork') }}">{{ _("Create your first!") }}</a>
+    {% endif %}
+    </div>
+    {% if exhibits_qty %}
+        <div class="bdgCur">
+            <b>
+                {{ _("Jandig Curator") }}
+            </b>
+            <br />
+            {{ exhibits_qty }} {{ _(" Exhibits") }}
+    {% else %}
+        <div class="bdgCur empty">
+            <b>
+                {{ _("No Exhibitions yet.") }}
+            </b>
+            <br />
+            <a class="" href="{{ url('create-ar-exhibit') }}">{{ _("Create your first!") }}</a>
+    {% endif %}
+    </div>
+</section>

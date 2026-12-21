@@ -49,7 +49,7 @@ class TestSoundAPI(TestCase):
         self.assertIn("title", first_result)
 
     def test_api_sounds_lists_multiple_sounds(self):
-        for _ in range(0, settings.PAGE_SIZE + 1):
+        for _ in range(settings.PAGE_SIZE + 1):
             Sound.objects.create(owner=self.profile, file=fake_file)
 
         response = self.client.get("/api/v1/sounds/")

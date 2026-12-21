@@ -74,12 +74,12 @@ class TestRequestBodyLimit(TestCase):
         assert [m["status"] for m in sent if "status" in m] == [413]
 
     def test_stops_a_body_longer_than_its_declared_length(self):
-        app, sent = run(http_scope(10), [b"x" * 60, b"x" * 60])
+        _app, sent = run(http_scope(10), [b"x" * 60, b"x" * 60])
 
         assert sent[0]["status"] == 413
 
     def test_zero_disables_the_limit(self):
-        app, sent = run(http_scope(LIMIT * 10), [b"x" * LIMIT * 10], max_size=0)
+        _app, sent = run(http_scope(LIMIT * 10), [b"x" * LIMIT * 10], max_size=0)
 
         assert sent[0]["status"] == 200
 

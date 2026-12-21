@@ -52,7 +52,7 @@ class TestExhibitAPI(TestCase):
 
     def test_api_exhibit_lists_multiple_exhibits(self):
         """API returns multiple exhibits if there are multiple exhibits"""
-        for i in range(0, settings.PAGE_SIZE + 1):
+        for i in range(settings.PAGE_SIZE + 1):
             ExhibitFactory(owner=self.profile, name=f"name_{i}", slug=f"slug_{i}")
         response = self.client.get("/api/v1/exhibits/")
         self.assertEqual(response.status_code, 200)
@@ -66,7 +66,7 @@ class TestExhibitAPI(TestCase):
     def test_retrieve_exhibit_by_id(self):
         """Test that the exhibit can be retrieved using its ID on the API path"""
         exhibit = ExhibitFactory(owner=self.profile, name="test")
-        response = self.client.get(f"/api/v1/exhibits/{str(exhibit.id)}/")
+        response = self.client.get(f"/api/v1/exhibits/{exhibit.id!s}/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         assert data["id"] == exhibit.id

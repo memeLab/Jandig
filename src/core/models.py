@@ -413,20 +413,16 @@ class Object(ContentMixin, models.Model):
         """
         checks if the Object is a video by checking the file extension.
         """
-        if self.source.name.endswith(".mp4") or self.source.name.endswith(".webm"):
-            return True
-        return False
+        return bool(self.source.name.endswith(".mp4") or self.source.name.endswith(".webm"))
 
     @property
     def is_3d(self):
         """
         checks if the Object is a 3D model by checking the file extension.
         """
-        if self.file_extension in [ObjectExtensions.GLB]:
-            return True
-        return False
+        return self.file_extension in [ObjectExtensions.GLB]
 
-    def as_html(self, height: int = None, width: int = None):
+    def as_html(self, height: int | None = None, width: int | None = None):
         attributes = {
             "id": self.id,
             "title": escape(self.title),
@@ -507,10 +503,7 @@ class Artwork(ContentMixin, models.Model):
 
     @property
     def in_use(self):
-        if self.exhibits_count > 0:
-            return True
-
-        return False
+        return self.exhibits_count > 0
 
     def __str__(self):
         return self.title
@@ -637,9 +630,8 @@ def artwork_post_save(sender, instance, **kwargs):
 
     # Update is_used_by_other_user for current marker/object
     marker = Marker.objects.get(pk=instance.marker_id)
-    if instance.author_id != marker.owner_id:
-        if not marker.is_used_by_other_user:
-            Marker.objects.filter(pk=marker.pk).update(is_used_by_other_user=True)
+    if instance.author_id != marker.owner_id and not marker.is_used_by_other_user:
+        Marker.objects.filter(pk=marker.pk).update(is_used_by_other_user=True)
 
     augmented = Object.objects.get(pk=instance.augmented_id)
     if instance.author_id != augmented.owner_id:

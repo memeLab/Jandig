@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from .choices import COUNTRY_CHOICES
 
-log = logging.getLogger(__file__)
+log = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -29,7 +29,7 @@ class SignupForm(UserCreationForm):
     )
 
     def __init__(self, *args, **kwargs):
-        super(SignupForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         self.fields["email"].widget.attrs["placeholder"] = _("email")
         self.fields["username"].widget.attrs["placeholder"] = _("chosen username")
@@ -50,7 +50,7 @@ class SignupForm(UserCreationForm):
 
 class PasswordChangeForm(OrigPasswordChangeForm):
     def __init__(self, *args, **kwargs):
-        super(PasswordChangeForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields["old_password"].widget.attrs["placeholder"] = _("Old Password")
         self.fields["new_password1"].widget.attrs["placeholder"] = _("New Password")
         self.fields["new_password2"].widget.attrs["placeholder"] = _(
@@ -66,7 +66,7 @@ class ProfileForm(forms.ModelForm):
     field_order = ["email", "username", "personal_site", "country", "bio"]
 
     def __init__(self, *args, **kwargs):
-        super(ProfileForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.initial["username"] = self.instance.user.username
         self.initial["email"] = self.instance.user.email
         self.initial["bio"] = self.instance.bio
@@ -124,7 +124,7 @@ class ProfileForm(forms.ModelForm):
 
 class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
-        super(LoginForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields["username"].widget.attrs["placeholder"] = _("username / email")
         self.fields["password"].widget.attrs["placeholder"] = _("password")
 

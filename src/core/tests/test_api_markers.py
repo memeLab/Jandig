@@ -53,7 +53,7 @@ class TestMarkerAPI(TestCase):
         self.assertIn("title", first_result)
 
     def test_api_markers_lists_multiple_markers(self):
-        for _ in range(0, settings.PAGE_SIZE + 1):
+        for _ in range(settings.PAGE_SIZE + 1):
             MarkerFactory.create(
                 owner=self.profile, title="Test Marker", author="Test Author"
             )

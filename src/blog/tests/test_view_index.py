@@ -11,7 +11,7 @@ class TestBlogIndex(TestCase):
         Test the main blog page
         """
         # Create sample posts
-        for i in range(0, 10):
+        for i in range(10):
             Post.objects.create(
                 title=f"Test Post {i}",
                 excerpt=f"This is the excerpt of test post {i}.",
@@ -37,7 +37,7 @@ class TestBlogIndex(TestCase):
         Test the main blog page with a negative page number
         """
         # Create sample posts
-        for i in range(0, 10):
+        for i in range(10):
             Post.objects.create(
                 title=f"Test Post {i}",
                 excerpt=f"This is the excerpt of test post {i}.",
@@ -61,7 +61,7 @@ class TestBlogIndex(TestCase):
         Test the main blog page with an invalid page number
         """
         # Create sample posts
-        for i in range(0, 10):
+        for i in range(10):
             Post.objects.create(
                 title=f"Test Post {i}",
                 excerpt=f"This is the excerpt of test post {i}.",
@@ -85,7 +85,7 @@ class TestBlogIndex(TestCase):
         Test the main blog page with HTMX request
         """
         # Create sample posts
-        for i in range(0, 10):
+        for i in range(10):
             Post.objects.create(
                 title=f"Test Post {i}",
                 excerpt=f"This is the excerpt of test post {i}.",

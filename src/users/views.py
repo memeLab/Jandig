@@ -26,7 +26,7 @@ from .forms import (
 from .models import Profile
 from .services.turnstile_service import verify_turnstile
 
-log = logging.getLogger(__file__)
+log = logging.getLogger(__name__)
 
 User = get_user_model()
 

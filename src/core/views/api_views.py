@@ -46,7 +46,7 @@ class MarkerGeneratorAPIView(APIView):
             )
             return transformed_image
         except Exception as e:
-            raise ValueError(f"Error generating marker: {str(e)}")
+            raise ValueError(f"Error generating marker: {e!s}")
 
     def post(self, request, *args, **kwargs):
         if "source" not in request.FILES:

@@ -18,8 +18,7 @@ def blog_index(request):
         .order_by("-created"),
         PAGE_SIZE,
     )
-    if page_number < 1:
-        page_number = 1
+    page_number = max(page_number, 1)
 
     page = paginator.get_page(page_number)
     posts = page.object_list

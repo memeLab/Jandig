@@ -33,7 +33,7 @@ class TestProfileAPI(TestCase):
 
     def test_api_profiles_lists_multiple_profiles(self):
         """API returns multiple profiles if there are multiple profiles"""
-        for i in range(0, settings.PAGE_SIZE + 1):
+        for i in range(settings.PAGE_SIZE + 1):
             ProfileFactory(user=UserFactory(username=f"user_{i}"))
         response = self.client.get("/api/v1/profiles/")
         self.assertEqual(response.status_code, 200)

@@ -112,7 +112,7 @@ class UploadObjectForm(forms.ModelForm):
     )
 
     def __init__(self, *args, **kwargs):
-        super(UploadObjectForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if thumbnail := kwargs.get("initial", {}).get("thumbnail", None):
             self.fields["source"].widget = ObjectWidget(thumbnail)
@@ -205,7 +205,7 @@ class UploadObjectForm(forms.ModelForm):
         if dims:
             self.instance.width, self.instance.height = dims
 
-        return super(UploadObjectForm, self).save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
 
 class UploadMarkerForm(forms.ModelForm):
@@ -228,7 +228,7 @@ class UploadMarkerForm(forms.ModelForm):
     )
 
     def __init__(self, *args, **kwargs):
-        super(UploadMarkerForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields["author"].widget.attrs["placeholder"] = _(
             DEFAULT_AUTHOR_PLACEHOLDER
         )
@@ -316,7 +316,7 @@ class UploadMarkerForm(forms.ModelForm):
 
     def save(self, *args, **kwargs):
         commit = kwargs.get("commit", True)
-        instance = super(UploadMarkerForm, self).save(*args, **kwargs)
+        instance = super().save(*args, **kwargs)
         if commit:
             if self.cleaned_data.get("remove_existing_border", False):
                 strip_existing_border(instance)
@@ -370,7 +370,7 @@ class ArtworkForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        super(ArtworkForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
         if self.instance.pk:
             # If editing an existing artwork, prepopulate the fields
@@ -413,7 +413,7 @@ class ExhibitForm(forms.ModelForm):
     sounds = forms.CharField(max_length=1000, required=False)
 
     def __init__(self, *args, exhibit_type=None, **kwargs):
-        super(ExhibitForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields["name"].widget.attrs["placeholder"] = _("Exhibit Title")
         self.fields["slug"].widget.attrs["placeholder"] = _(
             "Complete with your Exhibit URL here"
@@ -610,7 +610,7 @@ class SoundForm(forms.ModelForm):
         self.instance.file_name_original = self.instance.file.name.split("/")[-1]
         self.instance.file_extension = self.instance.file.name.split(".")[-1].lower()
 
-        return super(SoundForm, self).save(*args, **kwargs)
+        return super().save(*args, **kwargs)
 
 
 class FeedbackForm(forms.ModelForm):

@@ -36,7 +36,7 @@ class TestArtworkAPI(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_api_artwork_lists_multiple_artworks(self):
-        for _ in range(0, settings.PAGE_SIZE + 1):
+        for _ in range(settings.PAGE_SIZE + 1):
             marker = Marker.objects.create(owner=self.profile, source=fake_file)
             obj = Object.objects.create(owner=self.profile, source=fake_file)
             Artwork.objects.create(author=self.profile, augmented=obj, marker=marker)
@@ -53,7 +53,7 @@ class TestArtworkAPI(TestCase):
         )
         self.assertEqual(artwork.author, self.profile)
 
-        response = self.client.get(f"/api/v1/artworks/{str(artwork.id)}/")
+        response = self.client.get(f"/api/v1/artworks/{artwork.id!s}/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         assert data["id"] == artwork.id
@@ -66,7 +66,7 @@ class TestArtworkAPI(TestCase):
 
     def test_retrieve_artwork_as_modal(self):
         artwork = ArtworkFactory()
-        response = self.client.get(f"/api/v1/artworks/{str(artwork.id)}/?format=modal")
+        response = self.client.get(f"/api/v1/artworks/{artwork.id!s}/?format=modal")
         self.assertEqual(response.status_code, 200)
         html = response.content.decode("utf-8")
 

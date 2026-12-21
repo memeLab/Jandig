@@ -60,7 +60,7 @@ class TestObjectAPI(TestCase):
         self.assertIn("exhibits_count", first_result)
 
     def test_api_objects_lists_multiple_objects(self):
-        for _ in range(0, settings.PAGE_SIZE + 1):
+        for _ in range(settings.PAGE_SIZE + 1):
             Object.objects.create(owner=self.profile, source=fake_file)
 
         response = self.client.get("/api/v1/objects/")

@@ -43,11 +43,13 @@ class TestMarkerCleanupLogging(TestCase):
     def test_a_failed_cleanup_is_logged_with_the_path_left_behind(self):
         # Patch the storage instance the FileField actually uses, rather than a
         # storage class: the test settings swap in an in-memory backend.
-        with mock.patch.object(
-            default_storage, "delete", side_effect=OSError("storage refused")
+        with (
+            mock.patch.object(
+                default_storage, "delete", side_effect=OSError("storage refused")
+            ),
+            self.assertLogs("core.marker_utils", level="ERROR") as logs,
         ):
-            with self.assertLogs("core.marker_utils", level="ERROR") as logs:
-                response = self.upload("cleanup failed")
+            response = self.upload("cleanup failed")
 
         assert response.status_code == 302, "the upload itself must still succeed"
         assert Marker.objects.filter(title="cleanup failed").exists()
