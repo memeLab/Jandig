@@ -9,6 +9,7 @@ from django.core.files.base import ContentFile
 from django.db import DatabaseError
 from django.db.models import Count
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from PIL import Image
 from pymarker import remove_borders_from_image
 
@@ -156,7 +157,7 @@ class MarkerAdmin(BaseMarkerObjectAdmin):
     ]
 
     def image_preview(self, obj):
-        return format_html(obj.as_html(height=64, width=64, thumbnail=True), "")
+        return mark_safe(obj.as_html(height=64, width=64, thumbnail=True))
 
 
 @admin.action(description="Generate spritesheets for selected GIF objects")
@@ -252,7 +253,7 @@ class ObjectAdmin(BaseMarkerObjectAdmin):
     ]
 
     def image_preview(self, obj):
-        return format_html(obj.as_html(height=64, width=64), "")
+        return mark_safe(obj.as_html(height=64, width=64))
 
     def has_spritesheet(self, obj):
         return bool(obj.spritesheet_file and obj.spritesheet_metadata)
@@ -332,11 +333,11 @@ class ArtworkAdmin(admin.ModelAdmin):
 
     @admin.display(description="Marker")
     def marker_preview(self, obj):
-        return format_html(obj.marker.as_html(height=64, width=64, thumbnail=True), "")
+        return mark_safe(obj.marker.as_html(height=64, width=64, thumbnail=True))
 
     @admin.display(description="Augmented Object")
     def augmented_preview(self, obj):
-        return format_html(obj.augmented.as_html(height=64, width=64), "")
+        return mark_safe(obj.augmented.as_html(height=64, width=64))
 
     def _author(self, obj):
         """Display the author of the Artwork"""
@@ -445,7 +446,7 @@ class SoundAdmin(admin.ModelAdmin):
         return format_html(HTML_LINK, link, obj.owner.user.username)
 
     def preview(self, obj):
-        return format_html(obj.as_html(), "")
+        return mark_safe(obj.as_html())
 
     @admin.action(
         description="Rename files of selected sounds to generated names",
