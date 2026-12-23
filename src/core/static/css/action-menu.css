@@ -69,6 +69,27 @@
     background: #f5f5f5;
 }
 
+/* Delete is a POST form; undo the global form and button styles in reset.css
+   so its button looks like the other menu links. */
+.action-menu-delete-form {
+    margin: 0;
+}
+
+button.action-menu-item {
+    width: 100%;
+    margin: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-weight: normal;
+    line-height: inherit;
+    text-align: inherit;
+    text-transform: none;
+    cursor: pointer;
+}
+
 .action-menu-item.disabled {
     color: #aaa;
     cursor: not-allowed;

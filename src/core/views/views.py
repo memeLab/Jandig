@@ -189,20 +189,20 @@ def delete_content(model, user, instance_id):
 
 
 @login_required
-@require_http_methods(["GET"])
+@require_http_methods(["POST"])
 def delete(request):
-    content_type = request.GET.get("content_type", None)
+    content_type = request.POST.get("content_type", None)
 
     if content_type == "marker":
-        delete_content(Marker, request.user, request.GET.get("id", -1))
+        delete_content(Marker, request.user, request.POST.get("id", -1))
     elif content_type == "object":
-        delete_content(Object, request.user, request.GET.get("id", -1))
+        delete_content(Object, request.user, request.POST.get("id", -1))
     elif content_type == "artwork":
-        delete_content(Artwork, request.user, request.GET.get("id", -1))
+        delete_content(Artwork, request.user, request.POST.get("id", -1))
     elif content_type == "ar-exhibit" or content_type == "mr-exhibit":
-        delete_content(Exhibit, request.user, request.GET.get("id", -1))
+        delete_content(Exhibit, request.user, request.POST.get("id", -1))
     elif content_type == "sound":
-        delete_content(Sound, request.user, request.GET.get("id", -1))
+        delete_content(Sound, request.user, request.POST.get("id", -1))
     return redirect("profile")
 
 

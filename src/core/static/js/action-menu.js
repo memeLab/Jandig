@@ -42,7 +42,7 @@ function showInfoModal(reason) {
     });
 }
 
-function showConfirmModal(message, href) {
+function showConfirmModal(message, form) {
     const overlay = createOverlay();
     const box = document.createElement("div");
     box.className = "action-modal-box";
@@ -57,7 +57,7 @@ function showConfirmModal(message, href) {
         destroyOverlay(overlay);
     });
     box.querySelector(".action-modal-btn-confirm").addEventListener("click", function () {
-        globalThis.location.href = href;
+        form.submit();
     });
 }
 
@@ -108,9 +108,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (deleteItem) {
                 e.preventDefault();
                 closeAllMenus();
-                const message = deleteItem.dataset.confirm;
-                const href = deleteItem.getAttribute("href");
-                showConfirmModal(message, href);
+                showConfirmModal(deleteItem.dataset.confirm, deleteItem.form);
                 return;
             }
 

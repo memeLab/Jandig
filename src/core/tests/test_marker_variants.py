@@ -237,8 +237,9 @@ class TestMarkerDeletion(TestCase):
         assert default_storage.exists(thumb_img_path)
 
         # Delete via the view
-        delete_url = reverse("delete-content") + f"?content_type=marker&id={marker.pk}"
-        self.client.get(delete_url)
+        self.client.post(
+            reverse("delete-content"), {"content_type": "marker", "id": marker.pk}
+        )
 
         # Marker should be deleted from DB
         assert Marker.objects.count() == 0

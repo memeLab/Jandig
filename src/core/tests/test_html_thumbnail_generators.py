@@ -21,6 +21,15 @@ def render_template(template_name, context):
     return template.render(context)
 
 
+def assert_delete_form(html, content_type, pk):
+    """Delete must be a POST form, never a link that deletes on GET."""
+    assert 'method="post"' in html
+    assert f'action="{reverse("delete-content")}"' in html
+    assert f'name="content_type" value="{content_type}"' in html
+    assert f'name="id" value="{pk}"' in html
+    assert reverse("delete-content") + "?" not in html
+
+
 class TestMarkerThumbnailTemplates(TestCase):
     def setUp(self):
         self.marker = MarkerFactory(title="Test Marker", author="Test Author")
@@ -50,11 +59,8 @@ class TestMarkerThumbnailTemplates(TestCase):
         assert "action-menu-container" in html
         edit_url = reverse("edit-marker") + f"?id={self.marker.id}"
         preview_url = reverse("marker-preview") + f"?id={self.marker.id}"
-        delete_url = (
-            reverse("delete-content") + f"?content_type=marker&amp;id={self.marker.id}"
-        )
         assert edit_url in html
-        assert delete_url in html
+        assert_delete_form(html, "marker", self.marker.id)
         assert preview_url in html
 
     def test_marker_in_use_shows_disabled_actions(self):
@@ -107,12 +113,8 @@ class TestObjectThumbnailTemplates(TestCase):
         )
         assert "action-menu-container" in html
         edit_url = reverse("edit-object") + f"?id={self.image_object.id}"
-        delete_url = (
-            reverse("delete-content")
-            + f"?content_type=object&amp;id={self.image_object.id}"
-        )
         assert edit_url in html
-        assert delete_url in html
+        assert_delete_form(html, "object", self.image_object.id)
 
     def test_object_in_use_by_others_shows_disabled(self):
         ArtworkFactory(augmented=self.image_object)
@@ -166,12 +168,8 @@ class TestArtworkThumbnailTemplates(TestCase):
         assert "action-menu-container" in html
         edit_url = reverse("edit-artwork") + f"?id={self.artwork.id}"
         preview_url = reverse("artwork-preview") + f"?id={self.artwork.id}"
-        delete_url = (
-            reverse("delete-content")
-            + f"?content_type=artwork&amp;id={self.artwork.id}"
-        )
         assert edit_url in html
-        assert delete_url in html
+        assert_delete_form(html, "artwork", self.artwork.id)
         assert preview_url in html
 
     def test_artwork_in_use_hides_delete(self):
@@ -216,12 +214,8 @@ class TestExhibitThumbnailTemplates(TestCase):
         assert self.exhibit.owner.user.username in html
         assert "action-menu-container" in html
         edit_url = reverse("edit-ar-exhibit") + f"?id={self.exhibit.id}"
-        delete_url = (
-            reverse("delete-content")
-            + f"?content_type=ar-exhibit&amp;id={self.exhibit.id}"
-        )
         assert edit_url in html
-        assert delete_url in html
+        assert_delete_form(html, "ar-exhibit", self.exhibit.id)
 
     def test_mr_exhibit_thumbnail_editable(self):
         self.exhibit.exhibit_type = ExhibitTypes.MR
@@ -232,9 +226,5 @@ class TestExhibitThumbnailTemplates(TestCase):
         assert self.exhibit.name in html
         assert "action-menu-container" in html
         edit_url = reverse("edit-mr-exhibit") + f"?id={self.exhibit.id}"
-        delete_url = (
-            reverse("delete-content")
-            + f"?content_type=mr-exhibit&amp;id={self.exhibit.id}"
-        )
         assert edit_url in html
-        assert delete_url in html
+        assert_delete_form(html, "mr-exhibit", self.exhibit.id)
