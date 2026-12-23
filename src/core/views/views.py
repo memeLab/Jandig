@@ -991,14 +991,6 @@ def related_content(request):
     return render(request, COLLECTION_PAGE, ctx)
 
 
-def ar_view(request):
-    exhibit = Exhibit.objects.get(id=4)
-
-    debug = request.GET.get("debug", "false").lower() == "true"
-    ctx = {"artworks": exhibit.artworks.all(), "debug": debug}
-    return render(request, "core/ar.jinja2", ctx)
-
-
 @require_http_methods(["GET", "POST"])
 def feedback(request):
     """Public bug report / feature request form, linked from the footer.

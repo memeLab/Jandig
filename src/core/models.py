@@ -14,7 +14,7 @@ from fast_html import a, audio, img, render, video
 from core.marker_utils import delete_marker_files
 from users.models import Profile
 
-log = logging.getLogger()
+log = logging.getLogger(__name__)
 
 DEFAULT_MARKER_THUMBNAIL_HEIGHT = 64
 DEFAULT_MARKER_THUMBNAIL_WIDTH = 64

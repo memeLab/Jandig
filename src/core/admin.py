@@ -90,24 +90,18 @@ class BaseMarkerObjectAdmin(admin.ModelAdmin):
         )
         return queryset
 
+    @admin.display(description="Artworks Count", ordering="_artworks_count")
     def artworks_count(self, obj):
         return create_link_to_related_artworks(obj, obj.artworks.all())
 
-    artworks_count.short_description = "Artworks Count"
-    artworks_count.allow_tags = True
-    artworks_count.admin_order_field = "_artworks_count"
-
+    @admin.display(description="Exhibits Count", ordering="_exhibits_count")
     def exhibits_count(self, obj):
         return obj._exhibits_count
 
-    exhibits_count.admin_order_field = "_exhibits_count"
-
+    @admin.display(description="File Size", ordering="file_size")
     def filesize(self, obj):
         """File size in human-readable format"""
         return filesizeformat(obj.file_size)
-
-    filesize.short_description = "File Size"
-    filesize.admin_order_field = "file_size"
 
     def _owner(self, obj):
         """Display the owner of the object"""
@@ -326,6 +320,7 @@ class ArtworkAdmin(admin.ModelAdmin):
         )
         return queryset
 
+    @admin.display(description="Exhibits Count", ordering="_exhibits_count")
     def exhibits_count(self, obj):
         """Link to related Artworks"""
         if obj._exhibits_count == 0:
@@ -335,20 +330,13 @@ class ArtworkAdmin(admin.ModelAdmin):
         link = get_admin_url() + "core/exhibit/?id__in=" + str(exhibit_list)
         return format_html(HTML_LINK, link, obj._exhibits_count)
 
-    exhibits_count.admin_order_field = "_exhibits_count"
-    exhibits_count.short_description = "Exhibits Count"
-
+    @admin.display(description="Marker")
     def marker_preview(self, obj):
         return format_html(obj.marker.as_html(height=64, width=64, thumbnail=True), "")
 
-    marker_preview.short_description = "Marker"
-    marker_preview.allow_tags = True
-
+    @admin.display(description="Augmented Object")
     def augmented_preview(self, obj):
         return format_html(obj.augmented.as_html(height=64, width=64), "")
-
-    augmented_preview.short_description = "Augmented Object"
-    augmented_preview.allow_tags = True
 
     def _author(self, obj):
         """Display the author of the Artwork"""
@@ -393,13 +381,11 @@ class ExhibitAdmin(admin.ModelAdmin):
         )
         return queryset
 
+    @admin.display(description="Artworks Count", ordering="_artworks_count")
     def artworks_count(self, obj):
         return create_link_to_related_artworks(obj, obj.artworks.all())
 
-    artworks_count.short_description = "Artworks Count"
-    artworks_count.admin_order_field = "_artworks_count"
-    artworks_count.allow_tags = True
-
+    @admin.display(description="Augmenteds Count", ordering="_augmenteds_count")
     def augmenteds_count(self, obj):
         """Count of Objects in the exhibit"""
         if obj._augmenteds_count == 0:
@@ -410,10 +396,6 @@ class ExhibitAdmin(admin.ModelAdmin):
 
         link = get_admin_url() + "core/object/?id__in=" + str(augmenteds_list)
         return format_html(HTML_LINK, link, obj._augmenteds_count)
-
-    augmenteds_count.short_description = "Augmenteds Count"
-    augmenteds_count.admin_order_field = "_augmenteds_count"
-    augmenteds_count.allow_tags = True
 
     def _owner(self, obj):
         """Display the owner of the object"""

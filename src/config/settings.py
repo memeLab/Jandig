@@ -1,7 +1,5 @@
-import logging
 import os
 import re
-import sys
 import tomllib
 from datetime import timedelta
 from socket import gethostbyname, gethostname
@@ -28,11 +26,6 @@ DEBUG = env.bool("DJANGO_DEBUG", False)
 CSRF_TRUSTED_ORIGINS = ["https://*.jandig.app"]
 
 AUTHENTICATION_BACKENDS = ["config.auth_backends.EmailOrUsernameModelBackend"]
-
-# Set environment variables to instruct pyrender to use OSMesa for rendering and use software rendering
-PYOPENGL_PLATFORM = "osmesa"
-os.environ["PYOPENGL_PLATFORM"] = PYOPENGL_PLATFORM
-os.environ["LIBGL_ALWAYS_SOFTWARE"] = "1"
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 
@@ -200,8 +193,6 @@ TEMPLATES = [
     },
 ]
 
-ASGI_APPLICATION = "config.asgi.application"
-
 USE_POSTGRES = env.bool("USE_POSTGRES", default=True)
 if USE_POSTGRES:
     DATABASES = {
@@ -211,9 +202,9 @@ if USE_POSTGRES:
             "NAME": env("POSTGRES_DB", default="jandig"),
             "USER": env("POSTGRES_USER", default="jandig"),
             "PASSWORD": env("POSTGRES_PASSWORD"),
-        },
-        "OPTIONS": {
-            "pool": True,
+            "OPTIONS": {
+                "pool": True,
+            },
         },
     }
 else:
@@ -268,13 +259,20 @@ DOCS_ROOT = os.path.join(str(ROOT_DIR), "build")
 
 
 DEFAULT_FROM_EMAIL = env("SMTP_SENDER_MAIL", default="jandig@memelab.com.br")
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = env("SMTP_SERVER", default="mailpit")
-EMAIL_USE_TLS = env("SMTP_USE_TLS", default=False)
-EMAIL_PORT = env("SMTP_PORT", default=1025)
-EMAIL_HOST_USER = env("SMTP_USER", default="jandig@jandig.com")
-EMAIL_HOST_PASSWORD = env("SMTP_PASSWORD", default="")
-EMAIL_USE_SSL = False
+# Django 6.1 replaced the EMAIL_* settings with MAILERS; defining both is an
+# error, so don't add EMAIL_HOST, EMAIL_PORT, etc. back.
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": env("SMTP_SERVER", default="mailpit"),
+            "port": env.int("SMTP_PORT", default=1025),
+            "username": env("SMTP_USER", default="jandig@jandig.com"),
+            "password": env("SMTP_PASSWORD", default=""),
+            "use_tls": env.bool("SMTP_USE_TLS", default=False),
+        },
+    },
+}
 
 # Turnstile
 TURNSTILE_ENABLED = env("TURNSTILE_ENABLED", default=False)
@@ -371,7 +369,3 @@ if USE_GRANIAN:
             "BACKEND": "config.storage_backends.ManifestStaticStorage",
         },
     }
-
-
-if len(sys.argv) > 1 and sys.argv[1] == "test":
-    logging.disable(logging.CRITICAL)

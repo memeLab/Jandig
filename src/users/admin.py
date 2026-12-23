@@ -91,6 +91,7 @@ class ProfileAdmin(admin.ModelAdmin):
         )
         return queryset
 
+    @admin.display(description="Artworks Count", ordering="_artworks_count")
     def artworks_count(self, obj):
         """Link to related Artworks"""
         if obj.artworks_count == 0:
@@ -100,8 +101,7 @@ class ProfileAdmin(admin.ModelAdmin):
         link = get_admin_url() + "core/artwork/?id__in=" + str(artworks_list)
         return format_html(HTML_LINK, link, obj.artworks_count)
 
-    artworks_count.admin_order_field = "_artworks_count"
-
+    @admin.display(description="Markers Count", ordering="_markers_count")
     def markers_count(self, obj):
         """Link to related Markers"""
         if obj.markers_count == 0:
@@ -111,8 +111,7 @@ class ProfileAdmin(admin.ModelAdmin):
         link = get_admin_url() + "core/marker/?id__in=" + str(markers_list)
         return format_html(HTML_LINK, link, obj.markers_count)
 
-    markers_count.admin_order_field = "_markers_count"
-
+    @admin.display(description="AR Objects Count", ordering="_ar_objects_count")
     def ar_objects_count(self, obj):
         """Link to related AR Objects"""
         if obj.ar_objects_count == 0:
@@ -124,8 +123,7 @@ class ProfileAdmin(admin.ModelAdmin):
         link = get_admin_url() + "core/object/?id__in=" + str(ar_objects_list)
         return format_html(HTML_LINK, link, obj.ar_objects_count)
 
-    ar_objects_count.admin_order_field = "_ar_objects_count"
-
+    @admin.display(description="Exhibits Count", ordering="_exhibits_count")
     def exhibits_count(self, obj):
         """Link to related Exhibits"""
         if obj.exhibits_count == 0:
@@ -135,17 +133,13 @@ class ProfileAdmin(admin.ModelAdmin):
         link = get_admin_url() + "core/exhibit/?id__in=" + str(exhibits_list)
         return format_html(HTML_LINK, link, obj.exhibits_count)
 
-    exhibits_count.admin_order_field = "_exhibits_count"
-
+    @admin.display(description="Created", ordering="user__date_joined")
     def created(self, obj):
         return obj.user.date_joined
 
-    created.admin_order_field = "user__date_joined"
-
+    @admin.display(description="Last Login", ordering="user__last_login")
     def last_login(self, obj):
         return obj.user.last_login
-
-    last_login.admin_order_field = "user__last_login"
 
     def user_link(self, obj):
         """Link to related User"""

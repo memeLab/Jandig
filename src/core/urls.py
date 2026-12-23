@@ -14,7 +14,6 @@ from core.views.static_views import (
     service_worker,
 )
 from core.views.views import (
-    ar_view,
     artwork_preview,
     artwork_qrcode,
     collection,
@@ -43,7 +42,6 @@ from core.views.views import (
 
 urlpatterns = [
     path("", home, name="home"),
-    path("ar/", ar_view, name="ar-view"),
     path("artwork/", artwork_preview, name="artwork-preview"),
     # QR downloads live under /artwork/ and /exhibit/ because the proxy in
     # front of Django only forwards known prefixes (a /qrcode/ prefix 404'd).

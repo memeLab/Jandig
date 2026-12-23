@@ -16,7 +16,6 @@ def environment(**options):
             "static": staticfiles_storage.url,
             "url": reverse,
             "enumerate": enumerate,
-            "CUR_LANGUAGE": translation.get_language(),
             "languages": [
                 translation.get_language_info(code)
                 for code, _name in settings.LANGUAGES

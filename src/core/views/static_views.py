@@ -43,10 +43,6 @@ def manifest(request):
     return redirect(static("files/manifest.json"))
 
 
-def marker_generator(request):
-    return render(request, "core/generator.html", {})
-
-
 def robots_txt(request):
     # Block bots entirely on the dev host so dev.jandig.app stops
     # showing up in search results.
