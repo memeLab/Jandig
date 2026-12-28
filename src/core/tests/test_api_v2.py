@@ -5,6 +5,23 @@ from users.models import User
 
 
 class TestContentApiV2(TestCase):
+    def test_api_root_links_to_available_v2_endpoints(self):
+        for secure in (False, True):
+            with self.subTest(secure=secure):
+                response = self.client.get("/api/v2/", secure=secure)
+                self.assertEqual(response.status_code, 200)
+                scheme = "https" if secure else "http"
+                self.assertEqual(
+                    response.json(),
+                    {
+                        "markers": f"{scheme}://testserver/api/v2/markers/",
+                        "objects": f"{scheme}://testserver/api/v2/objects/",
+                        "artworks": f"{scheme}://testserver/api/v2/artworks/",
+                    },
+                )
+                for url in response.json().values():
+                    self.assertEqual(self.client.get(url).status_code, 200)
+
     def setUp(self):
         self.profile = User.objects.create_user(username="owner").profile
         self.marker = Marker.objects.create(
@@ -26,7 +43,7 @@ class TestContentApiV2(TestCase):
             author="Author",
             file_extension="png",
         )
-        artworks = [
+        self.artworks = [
             Artwork.objects.create(
                 author=self.profile, marker=self.marker, augmented=self.obj, title=title
             )
@@ -35,7 +52,37 @@ class TestContentApiV2(TestCase):
         exhibit = Exhibit.objects.create(
             owner=self.profile, name="Exhibit", slug="exhibit"
         )
-        exhibit.artworks.set(artworks)
+        exhibit.artworks.set(self.artworks)
+
+    def test_artwork_relationships_are_flat_and_other_fields_match_v1(self):
+        artwork = self.artworks[0]
+        artwork.description = "Artwork description"
+        artwork.scale_x = 1.5
+        artwork.scale_y = 2.5
+        artwork.position_x = -0.5
+        artwork.position_y = 0.75
+        for sound in (self.sound, None):
+            with self.subTest(sound=sound):
+                artwork.sound = sound
+                artwork.save()
+                v1 = self.client.get(f"/api/v1/artworks/{artwork.pk}/").json()
+                response = self.client.get(f"/api/v2/artworks/{artwork.pk}/")
+                self.assertEqual(response.status_code, 200)
+                for field in ("author", "marker", "augmented", "sound"):
+                    if v1[field] is not None:
+                        self.assertIsInstance(v1[field], dict)
+                        v1[field] = v1[field]["id"]
+                self.assertEqual(response.json(), v1)
+                self.assertEqual(response.json()["exhibits_count"], 1)
+
+    def test_empty_artworks_list(self):
+        Artwork.objects.all().delete()
+        response = self.client.get("/api/v2/artworks/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"count": 0, "next": None, "previous": None, "results": []},
+        )
 
     def test_flat_relationships_and_other_fields_match_v1(self):
         for endpoint, instance in (("markers", self.marker), ("objects", self.obj)):
@@ -72,7 +119,7 @@ class TestContentApiV2(TestCase):
     def test_lists_paginate_like_v1(self):
         Marker.objects.create(owner=self.profile, source="markers/second.png")
         Object.objects.create(owner=self.profile, source="objects/second.png")
-        for endpoint in ("markers", "objects"):
+        for endpoint in ("markers", "objects", "artworks"):
             with self.subTest(endpoint=endpoint):
                 url = f"/api/v2/{endpoint}/"
                 response = self.client.get(url, {"limit": 1})
@@ -85,6 +132,8 @@ class TestContentApiV2(TestCase):
                 )
                 first = response.json()["results"][0]
                 self.assertEqual(first, self.client.get(f"{url}{first['id']}/").json())
+                if endpoint == "artworks":
+                    self.assertEqual(first["id"], self.artworks[0].pk)
 
                 response = self.client.get(url, {"limit": 1, "offset": 2})
                 self.assertEqual(response.json()["results"], [])
@@ -109,7 +158,7 @@ class TestContentApiV2(TestCase):
         )
 
     def test_missing_items_and_writes(self):
-        for endpoint in ("markers", "objects"):
+        for endpoint in ("markers", "objects", "artworks"):
             with self.subTest(endpoint=endpoint):
                 self.assertEqual(
                     self.client.get(f"/api/v2/{endpoint}/99999/").status_code, 404
@@ -117,9 +166,19 @@ class TestContentApiV2(TestCase):
                 self.assertEqual(
                     self.client.post(f"/api/v2/{endpoint}/", {}).status_code, 405
                 )
+        for method in ("post", "put", "patch", "delete"):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(
+                    f"/api/v2/artworks/{self.artworks[0].pk}/"
+                )
+                self.assertEqual(response.status_code, 405)
 
     def test_modal_details_and_openapi(self):
-        for endpoint, instance in (("markers", self.marker), ("objects", self.obj)):
+        for endpoint, instance in (
+            ("markers", self.marker),
+            ("objects", self.obj),
+            ("artworks", self.artworks[0]),
+        ):
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(
                     f"/api/v2/{endpoint}/{instance.pk}/",
@@ -127,7 +186,12 @@ class TestContentApiV2(TestCase):
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, instance.title)
-                self.assertContains(response, "/previous/")
+                if endpoint == "artworks":
+                    self.assertContains(response, "<svg")
+                    self.assertContains(response, self.marker.title)
+                    self.assertContains(response, self.obj.title)
+                else:
+                    self.assertContains(response, "/previous/")
                 self.assertEqual(
                     self.client.get(
                         f"/api/v2/{endpoint}/", {"format": "modal"}
@@ -137,3 +201,5 @@ class TestContentApiV2(TestCase):
         schema = self.client.get("/api/v2/openapi.json")
         self.assertEqual(schema.status_code, 200)
         self.assertIn("/api/v2/markers/", schema.json()["paths"])
+        self.assertIn("/api/v2/artworks/", schema.json()["paths"])
+        self.assertIn("/api/v2/artworks/{artwork_id}/", schema.json()["paths"])

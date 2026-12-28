@@ -1,14 +1,25 @@
 from django.db.models import Count
-from django.http import Http404
+from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from ninja import Field, NinjaAPI, Schema
 from rest_framework.fields import DateTimeField
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
 
-from core.models import Marker, Object
+from core import qrcodes
+from core.models import Artwork, Marker, Object
 
 api = NinjaAPI(title="Jandig API", version="2.0", urls_namespace="api-v2")
+
+
+@api.get("/", response=dict[str, str], url_name="api-root")
+def api_root(request: HttpRequest) -> dict[str, str]:
+    return {
+        "markers": request.build_absolute_uri(reverse("api-v2:list_markers")),
+        "objects": request.build_absolute_uri(reverse("api-v2:list_objects")),
+        "artworks": request.build_absolute_uri(reverse("api-v2:list_artworks")),
+    }
 
 
 def file_url(file, context):
@@ -76,6 +87,46 @@ class ObjectSchema(ContentSchema):
         return obj.sound_id
 
 
+class ArtworkSchema(Schema):
+    id: int
+    author: int
+    marker: int
+    augmented: int
+    title: str
+    description: str
+    created: str = Field(json_schema_extra={"format": "date-time"})
+    exhibits_count: int
+    scale_x: float
+    scale_y: float
+    position_x: float
+    position_y: float
+    sound: int | None
+
+    @staticmethod
+    def resolve_author(obj):
+        return obj.author_id
+
+    @staticmethod
+    def resolve_marker(obj):
+        return obj.marker_id
+
+    @staticmethod
+    def resolve_augmented(obj):
+        return obj.augmented_id
+
+    @staticmethod
+    def resolve_created(obj):
+        return DateTimeField().to_representation(obj.created)
+
+    @staticmethod
+    def resolve_exhibits_count(obj):
+        return obj.api_exhibits_count
+
+    @staticmethod
+    def resolve_sound(obj):
+        return obj.sound_id
+
+
 class MarkerPage(Schema):
     count: int
     next: str | None
@@ -88,6 +139,19 @@ class ObjectPage(Schema):
     next: str | None
     previous: str | None
     results: list[ObjectSchema]
+
+
+class ArtworkPage(Schema):
+    count: int
+    next: str | None
+    previous: str | None
+    results: list[ArtworkSchema]
+
+
+def artwork_queryset():
+    return Artwork.objects.annotate(
+        api_exhibits_count=Count("exhibits", distinct=True)
+    ).order_by("id")
 
 
 def content_queryset(model):
@@ -153,3 +217,27 @@ def get_object(request, object_id: int, format: str = "json"):
             {"ar_object": obj, "go_back_url": request.GET.get("go_back_url")},
         )
     return obj
+
+
+@api.get("/artworks/", response=ArtworkPage, tags=["artworks"])
+def list_artworks(
+    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+):
+    check_format(format)
+    return paginate(request, artwork_queryset())
+
+
+@api.get("/artworks/{artwork_id}/", response=ArtworkSchema, tags=["artworks"])
+def get_artwork(request, artwork_id: int, format: str = "json"):
+    check_format(format, detail=True)
+    artwork = get_object_or_404(artwork_queryset(), pk=artwork_id)
+    if format == "modal":
+        return render(
+            request,
+            "core/templates/artwork_modal.jinja2",
+            {
+                "artwork": artwork,
+                "qr_code": qrcodes.inline_svg(qrcodes.artwork_url(request, artwork)),
+            },
+        )
+    return artwork
