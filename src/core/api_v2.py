@@ -1,4 +1,4 @@
-from django.db.models import Count, Prefetch
+from django.db.models import Count
 from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -30,6 +30,11 @@ def relationship_url(view_name, object_id, context):
     if object_id is None:
         return None
     path = reverse(f"api-v2:{view_name}", args=[object_id])
+    return context["request"].build_absolute_uri(path)
+
+
+def exhibit_collection_url(view_name, exhibit_id, context):
+    path = reverse(f"api-v2:{view_name}", query={"exhibit_id": exhibit_id})
     return context["request"].build_absolute_uri(path)
 
 
@@ -181,9 +186,12 @@ class ExhibitSchema(Schema):
     owner: str
     name: str
     slug: str
-    artworks: list[str]
-    augmenteds: list[str]
-    sounds: list[str]
+    artworks: str
+    augmenteds: str
+    sounds: str
+    artworks_count: int
+    augmenteds_count: int
+    sounds_count: int
     created: str = Field(json_schema_extra={"format": "date-time"})
     exhibit_type: ExhibitTypes
 
@@ -193,24 +201,27 @@ class ExhibitSchema(Schema):
 
     @staticmethod
     def resolve_artworks(obj, context):
-        return [
-            relationship_url("get_artwork", artwork.pk, context)
-            for artwork in obj.artworks.all()
-        ]
+        return exhibit_collection_url("list_artworks", obj.pk, context)
 
     @staticmethod
     def resolve_augmenteds(obj, context):
-        return [
-            relationship_url("get_object", augmented.pk, context)
-            for augmented in obj.augmenteds.all()
-        ]
+        return exhibit_collection_url("list_objects", obj.pk, context)
 
     @staticmethod
     def resolve_sounds(obj, context):
-        return [
-            relationship_url("get_sound", sound.pk, context)
-            for sound in obj.sounds.all()
-        ]
+        return exhibit_collection_url("list_sounds", obj.pk, context)
+
+    @staticmethod
+    def resolve_artworks_count(obj):
+        return obj.api_artworks_count
+
+    @staticmethod
+    def resolve_augmenteds_count(obj):
+        return obj.api_augmenteds_count
+
+    @staticmethod
+    def resolve_sounds_count(obj):
+        return obj.api_sounds_count
 
     @staticmethod
     def resolve_created(obj):
@@ -260,10 +271,10 @@ class ExhibitPage(Schema):
 
 
 def exhibit_queryset():
-    return Exhibit.objects.prefetch_related(
-        Prefetch("artworks", queryset=Artwork.objects.only("id").order_by("id")),
-        Prefetch("augmenteds", queryset=Object.objects.only("id").order_by("id")),
-        Prefetch("sounds", queryset=Sound.objects.only("id").order_by("id")),
+    return Exhibit.objects.annotate(
+        api_artworks_count=Count("artworks", distinct=True),
+        api_augmenteds_count=Count("augmenteds", distinct=True),
+        api_sounds_count=Count("sounds", distinct=True),
     ).order_by("-id")
 
 
@@ -327,10 +338,17 @@ def get_marker(request, marker_id: int, format: str = "json"):
 
 @api.get("/objects/", response=ObjectPage, tags=["objects"])
 def list_objects(
-    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    exhibit_id: int | None = None,
 ):
     check_format(format)
-    return paginate(request, content_queryset(Object))
+    queryset = content_queryset(Object)
+    if exhibit_id is not None:
+        queryset = queryset.filter(exhibits__id=exhibit_id)
+    return paginate(request, queryset)
 
 
 @api.get("/objects/{object_id}/", response=ObjectSchema, tags=["objects"])
@@ -348,10 +366,17 @@ def get_object(request, object_id: int, format: str = "json"):
 
 @api.get("/artworks/", response=ArtworkPage, tags=["artworks"])
 def list_artworks(
-    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    exhibit_id: int | None = None,
 ):
     check_format(format)
-    return paginate(request, artwork_queryset())
+    queryset = artwork_queryset()
+    if exhibit_id is not None:
+        queryset = queryset.filter(exhibits__id=exhibit_id)
+    return paginate(request, queryset)
 
 
 @api.get("/artworks/{artwork_id}/", response=ArtworkSchema, tags=["artworks"])
@@ -393,10 +418,17 @@ def get_profile(request, profile_id: int, format: str = "json"):
 
 @api.get("/sounds/", response=SoundPage, tags=["sounds"])
 def list_sounds(
-    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    exhibit_id: int | None = None,
 ):
     check_format(format)
-    return paginate(request, sound_queryset())
+    queryset = sound_queryset()
+    if exhibit_id is not None:
+        queryset = queryset.filter(exhibits__id=exhibit_id)
+    return paginate(request, queryset)
 
 
 @api.get("/sounds/{sound_id}/", response=SoundSchema, tags=["sounds"])

@@ -81,25 +81,170 @@ class TestContentApiV2(TestCase):
                     ("augmenteds", "objects"),
                     ("sounds", "sounds"),
                 ):
-                    expected[field] = [
-                        f"{scheme}://testserver/api/v2/{endpoint}/{item['id']}/"
-                        for item in expected[field]
-                    ]
-                    for link in expected[field]:
-                        self.assertEqual(self.client.get(link).status_code, 200)
+                    member_ids = [item["id"] for item in expected[field]]
+                    expected[f"{field}_count"] = len(member_ids)
+                    expected[field] = (
+                        f"{scheme}://testserver/api/v2/{endpoint}/"
+                        f"?exhibit_id={self.exhibit.pk}"
+                    )
+                    collection = self.client.get(expected[field])
+                    self.assertEqual(collection.status_code, 200)
+                    self.assertEqual(
+                        [item["id"] for item in collection.json()["results"]],
+                        member_ids,
+                    )
                 self.assertEqual(response.json(), expected)
+
+    def test_exhibit_counts_are_distinct_and_include_zeroes_without_extra_queries(self):
+        self.exhibit.augmenteds.set(
+            [self.obj]
+            + [
+                Object.objects.create(owner=self.profile, source=f"objects/{index}.png")
+                for index in range(2)
+            ]
+        )
+        self.exhibit.sounds.set(
+            [self.sound]
+            + [
+                Sound.objects.create(owner=self.profile, file=f"sounds/{index}.mp3")
+                for index in range(3)
+            ]
+        )
+        empty = Exhibit.objects.create(owner=self.profile, name="Empty", slug="empty")
+        with self.assertNumQueries(2):
+            response = self.client.get("/api/v2/exhibits/")
+        self.assertEqual(response.status_code, 200)
+        exhibits = {item["id"]: item for item in response.json()["results"]}
+        for exhibit, counts in (
+            (
+                self.exhibit,
+                {"artworks_count": 2, "augmenteds_count": 3, "sounds_count": 4},
+            ),
+            (empty, {"artworks_count": 0, "augmenteds_count": 0, "sounds_count": 0}),
+        ):
+            with self.subTest(exhibit=exhibit.pk):
+                with self.assertNumQueries(1):
+                    response = self.client.get(f"/api/v2/exhibits/{exhibit.pk}/")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), exhibits[exhibit.pk])
+                for field, count in counts.items():
+                    self.assertEqual(response.json()[field], count)
 
     def test_exhibit_relationships_only_include_direct_members(self):
         response = self.client.get(f"/api/v2/exhibits/{self.exhibit.pk}/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()["artworks"]), 2)
-        self.assertEqual(response.json()["augmenteds"], [])
-        self.assertEqual(response.json()["sounds"], [])
+        self.assertEqual(response.json()["artworks_count"], 2)
+        self.assertEqual(
+            self.client.get(response.json()["artworks"]).json()["count"], 2
+        )
+        for field in ("augmenteds", "sounds"):
+            self.assertEqual(response.json()[f"{field}_count"], 0)
+            collection = self.client.get(response.json()[field]).json()
+            self.assertEqual(collection["count"], 0)
+            self.assertEqual(collection["results"], [])
         self.exhibit.artworks.clear()
         response = self.client.get(f"/api/v2/exhibits/{self.exhibit.pk}/")
-        self.assertEqual(response.json()["artworks"], [])
-        self.assertEqual(response.json()["augmenteds"], [])
-        self.assertEqual(response.json()["sounds"], [])
+        for field in ("artworks", "augmenteds", "sounds"):
+            self.assertEqual(response.json()[f"{field}_count"], 0)
+            self.assertEqual(
+                self.client.get(response.json()[field]).json(),
+                {"count": 0, "next": None, "previous": None, "results": []},
+            )
+
+    def test_exhibit_collection_filters_preserve_pagination_and_member_fields(self):
+        other = Exhibit.objects.create(owner=self.profile, name="Other", slug="other")
+        objects = [
+            self.obj,
+            Object.objects.create(owner=self.profile, source="objects/second.png"),
+        ]
+        sounds = [
+            self.sound,
+            Sound.objects.create(owner=self.profile, file="sounds/second.mp3"),
+        ]
+        self.exhibit.augmenteds.set(objects)
+        self.exhibit.sounds.set(sounds)
+        outside_artwork = Artwork.objects.create(
+            author=self.profile, marker=self.marker, augmented=self.obj, title="Outside"
+        )
+        outside_object = Object.objects.create(
+            owner=self.profile, source="objects/outside.png"
+        )
+        outside_sound = Sound.objects.create(
+            owner=self.profile, file="sounds/outside.mp3"
+        )
+        other.artworks.set([self.artworks[0], outside_artwork])
+        other.augmenteds.set([self.obj, outside_object])
+        other.sounds.set([self.sound, outside_sound])
+        for endpoint, members in (
+            ("artworks", self.artworks),
+            ("objects", objects),
+            ("sounds", sounds),
+        ):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(
+                    f"/api/v2/{endpoint}/",
+                    {"exhibit_id": self.exhibit.pk, "limit": 1},
+                )
+                self.assertEqual(response.status_code, 200)
+                first = response.json()
+                self.assertEqual(first["count"], 2)
+                self.assertEqual(first["results"][0]["id"], members[0].pk)
+                second = self.client.get(first["next"]).json()
+                self.assertEqual(second["count"], 2)
+                self.assertEqual(second["results"][0]["id"], members[1].pk)
+                self.assertIsNone(second["next"])
+                self.assertEqual(self.client.get(second["previous"]).json(), first)
+                for page, member in ((first, members[0]), (second, members[1])):
+                    detail = self.client.get(f"/api/v2/{endpoint}/{member.pk}/")
+                    self.assertEqual(page["results"][0], detail.json())
+
+    def test_exhibit_collection_filters_handle_missing_and_invalid_ids(self):
+        for endpoint in ("artworks", "objects", "sounds"):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(
+                    f"/api/v2/{endpoint}/", {"exhibit_id": 99999}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.json(),
+                    {"count": 0, "next": None, "previous": None, "results": []},
+                )
+                for exhibit_id in ("invalid", ""):
+                    self.assertEqual(
+                        self.client.get(
+                            f"/api/v2/{endpoint}/", {"exhibit_id": exhibit_id}
+                        ).status_code,
+                        422,
+                    )
+
+    def test_exhibit_collection_links_return_ten_members_in_one_page(self):
+        for index in range(8):
+            self.exhibit.artworks.add(
+                Artwork.objects.create(
+                    author=self.profile,
+                    marker=self.marker,
+                    augmented=self.obj,
+                    title=f"Extra {index}",
+                )
+            )
+        self.exhibit.augmenteds.add(self.obj)
+        self.exhibit.sounds.add(self.sound)
+        for index in range(9):
+            self.exhibit.augmenteds.add(
+                Object.objects.create(owner=self.profile, source=f"objects/{index}.png")
+            )
+            self.exhibit.sounds.add(
+                Sound.objects.create(owner=self.profile, file=f"sounds/{index}.mp3")
+            )
+        exhibit = self.client.get(f"/api/v2/exhibits/{self.exhibit.pk}/").json()
+        for field in ("artworks", "augmenteds", "sounds"):
+            with self.subTest(field=field):
+                self.assertEqual(exhibit[f"{field}_count"], 10)
+                response = self.client.get(exhibit[field])
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 10)
+                self.assertEqual(len(response.json()["results"]), 10)
+                self.assertIsNone(response.json()["next"])
 
     def test_exhibit_filters_and_ordering(self):
         other = User.objects.create_user(username="other").profile
@@ -138,7 +283,7 @@ class TestContentApiV2(TestCase):
         response = self.client.get("/api/v2/exhibits/", {"owner": 99999})
         self.assertEqual(response.json()["results"], [])
 
-    def test_exhibit_list_prefetches_relationships(self):
+    def test_exhibit_list_does_not_load_related_content(self):
         for index in range(3):
             exhibit = Exhibit.objects.create(
                 owner=self.profile, name=f"Extra {index}", slug=f"extra-{index}"
@@ -146,7 +291,7 @@ class TestContentApiV2(TestCase):
             exhibit.artworks.set(self.artworks)
             exhibit.augmenteds.add(self.obj)
             exhibit.sounds.add(self.sound)
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(2):
             response = self.client.get("/api/v2/exhibits/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["count"], 4)
