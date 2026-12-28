@@ -31,7 +31,7 @@ class TestSoundEdit(TestCase):
 
     def test_edit_sound_unauthenticated(self):
         """Test that an unauthenticated user cannot access the edit object page."""
-        url = reverse("edit-sound")
+        url = reverse("edit-sound", kwargs={"pk": SoundFactory(owner=self.profile).pk})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_302_FOUND  # Redirect to login page
         assert "/users/login" in response.url
@@ -44,7 +44,7 @@ class TestSoundEdit(TestCase):
             file=self.get_example_sound1(),
             owner=self.profile,
         )
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -64,7 +64,7 @@ class TestSoundEdit(TestCase):
         )
         # Log in as another user should not allow access to edit the sound
         self.client.login(username=another_user.username, password="anotherpassword")
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -84,7 +84,7 @@ class TestSoundEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.post(
             url,
             {
@@ -114,7 +114,7 @@ class TestSoundEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.post(
             url,
             {
@@ -145,7 +145,7 @@ class TestSoundEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         new_file = self.get_example_sound2()
         response = self.client.post(
             url,
@@ -170,7 +170,7 @@ class TestSoundEdit(TestCase):
         # Simulate the sound being used by the user
         _ = ArtworkFactory(title="Test Artwork", author=self.profile, sound=sound)
 
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -209,7 +209,7 @@ class TestSoundEdit(TestCase):
         )
 
         self.client.login(username=self.username, password=self.password)
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
         response = self.client.post(
@@ -263,7 +263,7 @@ class TestSoundEdit(TestCase):
         _ = ArtworkFactory(title="Test Artwork", author=another_profile, sound=sound)
 
         self.client.login(username=self.username, password=self.password)
-        url = reverse("edit-sound", query={"id": sound.id})
+        url = reverse("edit-sound", kwargs={"pk": sound.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 

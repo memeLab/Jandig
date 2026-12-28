@@ -38,7 +38,9 @@ class TestObjectEdit(TestCase):
 
     def test_edit_object_unauthenticated(self):
         """Test that an unauthenticated user cannot access the edit object page."""
-        url = reverse("edit-object")
+        url = reverse(
+            "edit-object", kwargs={"pk": ObjectFactory(owner=self.profile).pk}
+        )
         response = self.client.get(url)
         assert response.status_code == status.HTTP_302_FOUND  # Redirect to login page
         assert "/users/login" in response.url
@@ -51,7 +53,7 @@ class TestObjectEdit(TestCase):
             source=self.get_example_object1(),
             owner=self.profile,
         )
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -71,7 +73,7 @@ class TestObjectEdit(TestCase):
         )
         # Log in as another user should not allow access to edit the object
         self.client.login(username=another_user.username, password="anotherpassword")
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -91,7 +93,7 @@ class TestObjectEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.post(
             url,
             {
@@ -121,7 +123,7 @@ class TestObjectEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.post(
             url,
             {
@@ -152,7 +154,7 @@ class TestObjectEdit(TestCase):
             owner=self.profile,
             author="Old Author",
         )
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         new_source = self.get_example_object2()
         response = self.client.post(
             url,
@@ -180,7 +182,7 @@ class TestObjectEdit(TestCase):
             augmented=obj,
         )
 
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -221,7 +223,7 @@ class TestObjectEdit(TestCase):
         )
 
         self.client.login(username=self.username, password=self.password)
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
         response = self.client.post(
@@ -278,7 +280,7 @@ class TestObjectEdit(TestCase):
         )
 
         self.client.login(username=self.username, password=self.password)
-        url = reverse("edit-object", query={"id": obj.id})
+        url = reverse("edit-object", kwargs={"pk": obj.id})
         response = self.client.get(url)
         assert response.status_code == status.HTTP_200_OK
 
@@ -412,7 +414,7 @@ class TestObjectEditCrossType(TestCase):
         assert "metadata.json" in files_before
 
         # Edit: change source to GLB (no spritesheet, no thumbnail)
-        url = reverse("edit-object", query={"id": pk})
+        url = reverse("edit-object", kwargs={"pk": pk})
         with open(EXAMPLE_GLB_PATH, "rb") as f:
             response = self.client.post(
                 url,
@@ -439,7 +441,7 @@ class TestObjectEditCrossType(TestCase):
         assert "thumbnail.png" in files_before
 
         # Edit: change source to GIF (no thumbnail)
-        url = reverse("edit-object", query={"id": pk})
+        url = reverse("edit-object", kwargs={"pk": pk})
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
             response = self.client.post(
                 url,
@@ -459,7 +461,7 @@ class TestObjectEditCrossType(TestCase):
         obj = self._upload_gif_with_spritesheet()
         pk = obj.pk
 
-        url = reverse("edit-object", query={"id": pk})
+        url = reverse("edit-object", kwargs={"pk": pk})
         with open(EXAMPLE_MP4_PATH, "rb") as f:
             response = self.client.post(
                 url,
@@ -504,7 +506,7 @@ class TestObjectEditCrossType(TestCase):
             ContentFile(json.dumps(metadata).encode()),
         )
 
-        url = reverse("edit-object", query={"id": pk})
+        url = reverse("edit-object", kwargs={"pk": pk})
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
             response = self.client.post(
                 url,

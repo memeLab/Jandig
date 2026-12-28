@@ -1,4 +1,5 @@
-<a href="{{ url('exhibit-detail') }}?id={{ exhibit.id }}">
+{% set detail_url = url('exhibit-detail', kwargs={'pk': exhibit.id}) %}
+<a href="{{ detail_url }}">
     <h1 class="exhibit-name">{{ exhibit.name }}</h1>
 </a>
 <div>
@@ -12,14 +13,14 @@
         <div>
             {% if exhibit.exhibit_type == "AR" %}
                 <p class="exhibit-about">
-                    <a href="{{ url('exhibit-detail') }}?id={{ exhibit.id }}">{{ exhibit.artworks_count }} {{ _("Artwork(s)") }}</a>
+                    <a href="{{ detail_url }}">{{ exhibit.artworks_count }} {{ _("Artwork(s)") }}</a>
                 </p>
             {% elif exhibit.exhibit_type == "MR" %}
                 <p class="exhibit-about">
-                    <a href="{{ url('exhibit-detail') }}?id={{ exhibit.id }}">{{ exhibit.augmenteds_count }} {{ _("Object(s)") }}</a>
+                    <a href="{{ detail_url }}">{{ exhibit.augmenteds_count }} {{ _("Object(s)") }}</a>
                 </p>
                 <p class="exhibit-about">
-                    <a href="{{ url('exhibit-detail') }}?id={{ exhibit.id }}">{{ exhibit.sounds_count }} {{ _("Sound(s)") }}</a>
+                    <a href="{{ detail_url }}">{{ exhibit.sounds_count }} {{ _("Sound(s)") }}</a>
                 </p>
             {% endif %}
         </div>

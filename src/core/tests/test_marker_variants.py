@@ -179,7 +179,7 @@ class TestMarkerUploadWithVariants(TestCase):
         marker = Marker.objects.first()
 
         # Now edit with a new image
-        edit_url = reverse("edit-marker") + f"?id={marker.pk}"
+        edit_url = reverse("edit-marker", kwargs={"pk": marker.pk})
         new_image = create_test_image(color=(0, 255, 0))
         data = {
             "source": ContentFile(new_image.read(), name="new_image.jpg"),

@@ -19,7 +19,7 @@ class TestExhibitDetailQrCode(TestCase):
 
     def detail(self, host):
         response = self.client.get(
-            reverse("exhibit-detail"), {"id": self.exhibit.id}, HTTP_HOST=host
+            reverse("exhibit-detail", kwargs={"pk": self.exhibit.id}), HTTP_HOST=host
         )
         assert response.status_code == 200
         return response.content.decode()
@@ -60,7 +60,7 @@ class TestArtworkModalQrCode(TestCase):
         html = self.modal("dev.jandig.app")
 
         expected = qrcodes.inline_svg(
-            f"https://dev.jandig.app/artwork/?id={self.artwork.id}"
+            f"https://dev.jandig.app/artwork/{self.artwork.id}/"
         )
         assert str(expected) in html
 
@@ -69,7 +69,7 @@ class TestArtworkModalQrCode(TestCase):
             self.modal("jandig.app")
 
         make.assert_called_once_with(
-            f"https://jandig.app/artwork/?id={self.artwork.id}", micro=False
+            f"https://jandig.app/artwork/{self.artwork.id}/", micro=False
         )
 
     def test_the_modal_links_to_the_downloads(self):
@@ -77,6 +77,15 @@ class TestArtworkModalQrCode(TestCase):
 
         assert f'href="/artwork/qrcode/{self.artwork.id}.png"' in html
         assert f'href="/artwork/qrcode/{self.artwork.id}.svg"' in html
+
+    def test_artwork_preview_uses_the_path_id(self):
+        response = self.client.get(f"/artwork/{self.artwork.id}/?id=invalid")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["artworks"]), [self.artwork])
+
+    def test_query_string_preview_url_no_longer_serves_the_artwork(self):
+        response = self.client.get("/artwork/", {"id": self.artwork.id})
+        self.assertEqual(response.status_code, 404)
 
 
 class TestExhibitQrCodeDownload(TestCase):
@@ -141,7 +150,7 @@ class TestArtworkQrCodeDownload(TestCase):
             == f'attachment; filename="jandig-artwork-{self.artwork.id}-qrcode.png"'
         )
         assert response.content == qrcodes.render(
-            f"https://jandig.app/artwork/?id={self.artwork.id}", "png"
+            f"https://jandig.app/artwork/{self.artwork.id}/", "png"
         )
 
     def test_svg_download(self):

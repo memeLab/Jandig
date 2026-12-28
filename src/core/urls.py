@@ -42,7 +42,7 @@ from core.views.views import (
 
 urlpatterns = [
     path("", home, name="home"),
-    path("artwork/", artwork_preview, name="artwork-preview"),
+    path("artwork/<int:pk>/", artwork_preview, name="artwork-preview"),
     # QR downloads live under /artwork/ and /exhibit/ because the proxy in
     # front of Django only forwards known prefixes (a /qrcode/ prefix 404'd).
     re_path(
@@ -51,7 +51,7 @@ urlpatterns = [
         name="artwork-qrcode",
     ),
     path("artworks/create/", create_artwork, name="create-artwork"),
-    path("artworks/edit/", edit_artwork, name="edit-artwork"),
+    path("artworks/<int:pk>/edit/", edit_artwork, name="edit-artwork"),
     path("collection/", collection, name="collection"),
     path("community/", community, name="community"),
     path("content/delete/", delete, name="delete-content"),
@@ -59,27 +59,31 @@ urlpatterns = [
     path("feedback/", feedback, name="feedback"),
     path("privacy/", privacy_policy, name="privacy-policy"),
     path("exhibit_select/", exhibit_select, name="exhibit_select"),
-    path("exhibit/", exhibit_detail, name="exhibit-detail"),
+    path("exhibit/<int:pk>/", exhibit_detail, name="exhibit-detail"),
     re_path(
         r"^exhibit/qrcode/(?P<slug>[-a-zA-Z0-9_]+)\.(?P<file_format>svg|png)$",
         exhibit_qrcode,
         name="exhibit-qrcode",
     ),
     path("exhibits/create-ar/", create_or_edit_ar_exhibit, name="create-ar-exhibit"),
-    path("exhibits/edit-ar/", create_or_edit_ar_exhibit, name="edit-ar-exhibit"),
+    path(
+        "exhibits/<int:pk>/edit-ar/", create_or_edit_ar_exhibit, name="edit-ar-exhibit"
+    ),
     path("exhibits/create-mr/", create_or_edit_mr_exhibit, name="create-mr-exhibit"),
-    path("exhibits/edit-mr/", create_or_edit_mr_exhibit, name="edit-mr-exhibit"),
-    path("marker/", marker_preview, name="marker-preview"),
-    path("markers/edit/", edit_marker, name="edit-marker"),
+    path(
+        "exhibits/<int:pk>/edit-mr/", create_or_edit_mr_exhibit, name="edit-mr-exhibit"
+    ),
+    path("marker/<int:pk>/", marker_preview, name="marker-preview"),
+    path("markers/<int:pk>/edit/", edit_marker, name="edit-marker"),
     path("markers/upload/", marker_upload, name="marker-upload"),
-    path("objects/edit/", edit_object, name="edit-object"),
+    path("objects/<int:pk>/edit/", edit_object, name="edit-object"),
     path("objects/upload/", object_upload, name="object-upload"),
     path(
         "objects/convert-spritesheet/",
         convert_gif_to_spritesheet,
         name="convert-spritesheet",
     ),
-    path("sounds/edit/", edit_sound, name="edit-sound"),
+    path("sounds/<int:pk>/edit/", edit_sound, name="edit-sound"),
     path("sounds/upload/", sound_upload, name="sound-upload"),
     path("elements/", get_element, name="get-element"),
     re_path(
@@ -87,7 +91,11 @@ urlpatterns = [
         me_hotsite,
         name="mitologia-extendida",
     ),
-    path("related-content", related_content, name="related-content"),
+    path(
+        "related-content/<slug:element_type>/<int:pk>/",
+        related_content,
+        name="related-content",
+    ),
     path("sw.js", service_worker, name="sw"),
     path("manifest.json", manifest, name="manifest"),
     path("i18n/", include("django.conf.urls.i18n")),

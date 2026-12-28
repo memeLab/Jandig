@@ -4,28 +4,21 @@ from django.test import TestCase
 
 
 class TestInvalidIndex(TestCase):
-    def test_invalid_index_on_exhibit_detail(self):
-        # Test invalid index on exhibit detail should not raise exception and return 404
-        response = self.client.get("/exhibit/?id=999")
-        self.assertEqual(response.status_code, 404)
-
-    def test_invalid_literal_on_exhibit_detail(self):
-        # Test invalid literal on exhibit detail should not raise exception and return 404
-        response = self.client.get("/exhibit/?id=%27")
-        self.assertEqual(response.status_code, 404)
-        response = self.client.get("/exhibit/?id=invalid")
-        self.assertEqual(response.status_code, 404)
-        response = self.client.get("/exhibit/?id='999'")
-        self.assertEqual(response.status_code, 404)
-
-    def test_empty_exhibit_id(self):
-        # Test empty exhibit id should not raise exception and return 404
-        response = self.client.get("/exhibit/?id=''")
-        self.assertEqual(response.status_code, 404)
-        response = self.client.get("/exhibit/?id=")
-        self.assertEqual(response.status_code, 404)
-        response = self.client.get("/exhibit/")
-        self.assertEqual(response.status_code, 404)
+    def test_invalid_resource_paths_return_404(self):
+        for url in (
+            "/artwork/",
+            "/artwork/invalid/",
+            "/artwork/999/",
+            "/marker/invalid/",
+            "/marker/999/",
+            "/exhibit/",
+            "/exhibit/%27/",
+            "/exhibit/invalid/",
+            "/exhibit/'999'/",
+            "/exhibit/999/",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_invalid_exhibit_slug(self):
         # Test invalid exhibit

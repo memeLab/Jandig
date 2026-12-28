@@ -237,7 +237,7 @@ class TestEditArtworkView(TestCase):
 
     def test_edit_artwork_requires_login(self):
         self.client.logout()
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
@@ -267,7 +267,7 @@ class TestEditArtworkView(TestCase):
         assert artwork.augmented == self.object
 
     def test_edit_artwork_comes_populated_with_existing_data(self):
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         response = self.client.get(url)
         assert response.status_code == 200
         assert "form" in response.context
@@ -282,7 +282,7 @@ class TestEditArtworkView(TestCase):
 
     def test_edit_artwork_success_gif(self):
         ar_object = ObjectFactory(source=get_example_object("peixe.gif"))
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",
@@ -310,7 +310,7 @@ class TestEditArtworkView(TestCase):
 
     def test_edit_artwork_success_mp4(self):
         ar_object = ObjectFactory(source=get_example_object("belotur.mp4"))
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",
@@ -338,7 +338,7 @@ class TestEditArtworkView(TestCase):
 
     def test_edit_artwork_with_glb_fails(self):
         ar_object = ObjectFactory(source=get_example_object("werewolf.glb"))
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",
@@ -369,7 +369,7 @@ class TestEditArtworkView(TestCase):
 
     def test_edit_artwork_success_webm(self):
         ar_object = ObjectFactory(source=get_example_object("escher.webm"))
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",
@@ -396,7 +396,7 @@ class TestEditArtworkView(TestCase):
         assert artwork.augmented == ar_object
 
     def test_edit_artwork_invalid_data(self):
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "My Test Artwork",
             "description": "This is a test artwork.",
@@ -445,7 +445,7 @@ class TestEditArtworkView(TestCase):
         assert "form" in response.content.decode()
 
     def test_edit_artwork_invalid_scale(self):
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",
@@ -492,7 +492,7 @@ class TestEditArtworkView(TestCase):
         self.assertAlmostEqual(Artwork.objects.get(id=self.artwork.id).scale_x, 1.0)
 
     def test_edit_artwork_invalid_position(self):
-        url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         data = {
             "title": "Edited Artwork",
             "description": "Edited Description",

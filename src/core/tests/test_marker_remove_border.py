@@ -106,7 +106,7 @@ class TestRemoveExistingBorderOnEdit(TestCase):
 
     def test_editing_with_the_box_ticked_strips_the_border(self):
         response = self.client.post(
-            f"{reverse('edit-marker')}?id={self.marker.pk}",
+            reverse("edit-marker", kwargs={"pk": self.marker.pk}),
             {
                 "source": already_a_marker(),
                 "title": "original",

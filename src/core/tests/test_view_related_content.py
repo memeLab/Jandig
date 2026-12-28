@@ -23,29 +23,14 @@ def create_ar_exhibit(artworks):
 
 
 class TestRelatedContentView(TestCase):
-    def test_invalid_type(self):
-        response = self.client.get(
-            reverse("related-content"), {"id": 1, "type": "invalid"}
-        )
-        assert response.status_code == 404
-        response = self.client.get(
-            reverse("related-content"), {"id": "aaaa", "type": "object"}
-        )
-        assert response.status_code == 404
-        response = self.client.get(reverse("related-content"), {"id": 1, "type": ""})
-        assert response.status_code == 404
-        response = self.client.get(reverse("related-content"), {"id": 1})
-        assert response.status_code == 404
-        response = self.client.get(reverse("related-content"), {"type": "object"})
-        assert response.status_code == 404
-        response = self.client.get(reverse("related-content"), {})
-        assert response.status_code == 404
-        response = self.client.get(
-            reverse("related-content"), {"id": "", "type": "object"}
-        )
-        assert response.status_code == 404
-        response = self.client.get(reverse("related-content"), {"id": 1, "type": 1})
-        assert response.status_code == 404
+    def test_invalid_type_or_id(self):
+        for path in (
+            "/related-content/invalid/1/",
+            "/related-content/object/invalid/",
+            "/related-content/object/",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_object_related_content(self):
         # Create object first
@@ -61,7 +46,7 @@ class TestRelatedContentView(TestCase):
         exhibit3 = create_ar_exhibit([artwork1, artwork3])
 
         response = self.client.get(
-            reverse("related-content"), {"id": obj.id, "type": "object"}
+            reverse("related-content", kwargs={"pk": obj.id, "element_type": "object"})
         )
         assert artwork1 in list(response.context["artworks"])
         assert artwork2 in list(response.context["artworks"])
@@ -71,6 +56,14 @@ class TestRelatedContentView(TestCase):
         assert exhibit3 in list(response.context["ar_exhibits"])
         assert len(response.context["artworks"]) == 3
         assert len(response.context["ar_exhibits"]) == 3
+
+    def test_missing_resource_returns_404(self):
+        for element_type in ("object", "marker", "artwork", "sound"):
+            with self.subTest(element_type=element_type):
+                path = reverse(
+                    "related-content", kwargs={"pk": 1, "element_type": element_type}
+                )
+                self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_marker_related_content(self):
         # Create marker first
@@ -87,7 +80,9 @@ class TestRelatedContentView(TestCase):
         exhibit3 = create_ar_exhibit([artwork1, artwork3])
 
         response = self.client.get(
-            reverse("related-content"), {"id": marker.id, "type": "marker"}
+            reverse(
+                "related-content", kwargs={"pk": marker.id, "element_type": "marker"}
+            )
         )
         assert artwork1 in list(response.context["artworks"])
         assert artwork2 in list(response.context["artworks"])
@@ -106,6 +101,8 @@ class TestRelatedContentView(TestCase):
         exhibit3 = create_ar_exhibit([artwork])
 
         response = self.client.get(
-            reverse("related-content"), {"id": artwork.id, "type": "artwork"}
+            reverse(
+                "related-content", kwargs={"pk": artwork.id, "element_type": "artwork"}
+            )
         )
         assert list(response.context["ar_exhibits"]) == [exhibit1, exhibit2, exhibit3]

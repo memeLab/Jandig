@@ -36,7 +36,6 @@ from core.models import (
 )
 from core.spritesheet_converter import gif_to_spritesheet
 from core.upload_limits import IMAGE_OBJECT, upload_size_error
-from users.models import Profile
 from users.services.turnstile_service import verify_turnstile
 
 COLLECTION_PAGE = "core/collection.jinja2"
@@ -312,16 +311,8 @@ def object_upload(request):
 
 
 @require_http_methods(["GET"])
-def marker_preview(request):
-    marker_id = request.GET.get("id")
-    # ?id= comes off the query string as either None or a raw string.
-    # Marker.id is an integer PK, so coerce + 404 instead of letting a
-    # missing/garbage value surface as ValueError or DoesNotExist.
-    try:
-        marker_id = int(marker_id)
-    except (TypeError, ValueError):
-        raise Http404
-    marker = get_object_or_404(Marker, id=marker_id)
+def marker_preview(request, pk):
+    marker = get_object_or_404(Marker, pk=pk)
 
     metrics.count(
         "marker_preview_requests",
@@ -384,16 +375,8 @@ def marker_upload(request):
 
 
 @login_required
-def edit_marker(request):
-    index = request.GET.get("id", "-1")
-    try:
-        index = int(index)
-    except (TypeError, ValueError):
-        raise Http404
-    model = get_object_or_404(Marker, id=index)
-
-    if model.owner != request.user.profile:
-        raise Http404
+def edit_marker(request, pk):
+    model = get_object_or_404(Marker, pk=pk, owner=request.user.profile)
 
     model_data = {
         "source": model.source,
@@ -424,16 +407,8 @@ def edit_marker(request):
 
 
 @login_required
-def edit_object(request):
-    index = request.GET.get("id", "-1")
-    try:
-        index = int(index)
-    except (TypeError, ValueError):
-        raise Http404
-    model = get_object_or_404(Object, id=index)
-
-    if model.owner != request.user.profile:
-        raise Http404
+def edit_object(request, pk):
+    model = get_object_or_404(Object, pk=pk, owner=request.user.profile)
 
     model_data = {
         "source": model.source,
@@ -560,27 +535,19 @@ def create_artwork(request):
 
 
 @login_required
-def edit_artwork(request):
-    index = request.GET.get("id", "-1")
-    try:
-        model = Artwork.objects.get(id=index)
-    except Artwork.DoesNotExist:
-        raise Http404
-
-    if model.author != Profile.objects.get(user=request.user):
-        raise Http404
-
+def edit_artwork(request, pk):
+    model = get_object_or_404(Artwork, pk=pk, author=request.user.profile)
     return _handle_artwork_form(request, request.user.profile, model)
 
 
 @require_http_methods(["GET"])
-def artwork_preview(request):
-    artwork_id = request.GET.get("id")
+def artwork_preview(request, pk):
+    artwork = get_object_or_404(Artwork, pk=pk)
     metrics.count(
         "artwork_preview_requests",
         1,
         attributes={
-            "artwork_id": artwork_id,
+            "artwork_id": artwork.pk,
             "user": request.user.username
             if request.user.is_authenticated
             else "anonymous",
@@ -588,7 +555,7 @@ def artwork_preview(request):
     )
 
     ctx = {
-        "artworks": Artwork.objects.filter(id=artwork_id).order_by("-id"),
+        "artworks": [artwork],
     }
     return render(request, "core/ar.jinja2", ctx)
 
@@ -596,7 +563,7 @@ def artwork_preview(request):
 @login_required
 def get_element(request):
     if request.htmx:
-        page = int(request.GET.get("page", "1"))
+        page = request.GET.get("page")
         search = request.GET.get("search", "").strip()
         match element_type := request.GET.get("element_type"):
             case "object":
@@ -616,7 +583,6 @@ def get_element(request):
             if element_type != "object" and element_type != "sound"
             else settings.OBJECT_MODAL_PAGE_SIZE,
         )
-        page = min(page, paginator.num_pages)
         repository_list = paginator.get_page(page)
 
         return render(
@@ -734,44 +700,26 @@ def _get_ar_exhibit_context_data(user_profile, form, edit=False):
 
 
 @login_required
-def create_or_edit_ar_exhibit(request):
-    return create_or_edit_exhibit(request, ExhibitTypes.AR)
+def create_or_edit_ar_exhibit(request, pk=None):
+    return create_or_edit_exhibit(request, ExhibitTypes.AR, pk)
 
 
 @login_required
-def create_or_edit_mr_exhibit(request):
-    return create_or_edit_exhibit(request, ExhibitTypes.MR)
+def create_or_edit_mr_exhibit(request, pk=None):
+    return create_or_edit_exhibit(request, ExhibitTypes.MR, pk)
 
 
-def create_or_edit_exhibit(request, exhibit_type=None):
-    index = request.GET.get("id", "-1")
+def create_or_edit_exhibit(request, exhibit_type, pk):
     model = None
-    if index != "-1":
-        try:
-            index = int(index)
-        except ValueError:
-            raise Http404
-
-        try:
-            model = Exhibit.objects.get(id=index)
-        except Exhibit.DoesNotExist:
-            raise Http404
-
-        if model.owner != Profile.objects.get(user=request.user):
-            raise Http404
+    if pk is not None:
+        model = get_object_or_404(Exhibit, pk=pk, owner=request.user.profile)
 
     return _handle_exhibit_form(request, request.user.profile, model, exhibit_type)
 
 
 @require_http_methods(["GET"])
-def exhibit_detail(request):
-    index = request.GET.get("id", -1)
-    # Bots insert random strings in the id parameter, index should be an integer
-    try:
-        index = int(index)
-    except ValueError:
-        raise Http404
-    exhibit = get_object_or_404(Exhibit.objects.prefetch_related("artworks"), id=index)
+def exhibit_detail(request, pk):
+    exhibit = get_object_or_404(Exhibit.objects.prefetch_related("artworks"), pk=pk)
     ctx = {
         "exhibit": exhibit,
         "exhibitImage": "https://cdn3.iconfinder.com/data/icons/basic-mobile-part-2/512/painter-512.png",
@@ -835,15 +783,8 @@ def sound_upload(request):
 
 
 @login_required
-def edit_sound(request):
-    index = request.GET.get("id", "-1")
-    try:
-        model = Sound.objects.get(id=index)
-    except Sound.DoesNotExist:
-        raise Http404
-
-    if model.owner != Profile.objects.get(user=request.user):
-        raise Http404
+def edit_sound(request, pk):
+    model = get_object_or_404(Sound, pk=pk, owner=request.user.profile)
 
     if request.method == "POST":
         form = SoundForm(request.POST, request.FILES, instance=model)
@@ -906,33 +847,26 @@ def exhibit(request, slug):
 
 
 @require_http_methods(["GET"])
-def related_content(request):
-    element_id = request.GET.get("id")
-    element_type = request.GET.get("type")
-    if element_id is None or element_type is None:
-        raise Http404
+def related_content(request, element_type, pk):
     if element_type not in ["object", "marker", "artwork", "sound"]:
-        raise Http404
-    # Bots insert random strings in the id parameter, element_id should be an integer
-    try:
-        element_id = int(element_id)
-    except ValueError:
-        raise Http404
+        raise Http404("Invalid content type")
 
     element = None
     ctx = {}
     if element_type in ["object", "marker"]:
         if element_type == "object":
-            element = (
-                Object.objects.select_related("owner")
-                .prefetch_related("artworks__marker")
-                .get(id=element_id)
+            element = get_object_or_404(
+                Object.objects.select_related("owner").prefetch_related(
+                    "artworks__marker"
+                ),
+                pk=pk,
             )
         else:
-            element = (
-                Marker.objects.select_related("owner")
-                .prefetch_related("artworks__augmented")
-                .get(id=element_id)
+            element = get_object_or_404(
+                Marker.objects.select_related("owner").prefetch_related(
+                    "artworks__augmented"
+                ),
+                pk=pk,
             )
 
         artworks = element.artworks.all()
@@ -966,9 +900,12 @@ def related_content(request):
         }
 
     elif element_type == "artwork":
-        element = Artwork.objects.prefetch_related(
-            "exhibits__artworks", "exhibits__owner__user"
-        ).get(id=element_id)
+        element = get_object_or_404(
+            Artwork.objects.prefetch_related(
+                "exhibits__artworks", "exhibits__owner__user"
+            ),
+            pk=pk,
+        )
 
         ar_exhibits = element.exhibits.filter(exhibit_type=ExhibitTypes.AR).all()
         mr_exhibits = element.exhibits.filter(exhibit_type=ExhibitTypes.MR).all()
@@ -976,9 +913,10 @@ def related_content(request):
         ctx = {"ar_exhibits": ar_exhibits, "mr_exhibits": mr_exhibits, "seeall": False}
 
     elif element_type == "sound":
-        element = Sound.objects.prefetch_related(
-            "exhibits", "artworks", "ar_objects"
-        ).get(id=element_id)
+        element = get_object_or_404(
+            Sound.objects.prefetch_related("exhibits", "artworks", "ar_objects"),
+            pk=pk,
+        )
 
         ctx = {
             "ar_exhibits": element.exhibits.filter(exhibit_type=ExhibitTypes.AR).all(),

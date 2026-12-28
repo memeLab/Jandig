@@ -173,6 +173,18 @@ class TestHTMXGetElements(TestCase):
         repository_list = response.context["repository_list"]
         self.assertEqual(repository_list.number, 1)
 
+    def test_invalid_page_returns_first_page(self):
+        self.client.login(username="testuser", password="testpass123")
+
+        response = self.client.get(
+            reverse("get-element"),
+            {"element_type": "marker", "page": "invalid"},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["repository_list"].number, 1)
+
     def test_markers_ordered_by_created_desc(self):
         """Test that markers are ordered by creation date descending"""
         self.client.login(username="testuser", password="testpass123")

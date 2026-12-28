@@ -9,7 +9,7 @@
     {%- endif -%}
 {%- endset -%}
 {%- if content.in_use -%}
-    <a href="{{ url('related-content', query={'id': content.id, 'type': content_type}) }}">{{ usage }}</a>
+    <a href="{{ url('related-content', kwargs={'pk': content.id, 'element_type': content_type}) }}">{{ usage }}</a>
 {%- else -%}
     {{ usage }}
 {%- endif -%}

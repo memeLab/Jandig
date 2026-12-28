@@ -17,20 +17,16 @@
         </svg>
     </button>
     <div class="action-menu-dropdown">
-        {% if element_type == "ar-exhibit" or element_type == "mr-exhibit" %}
-            {% set edit_url = url('edit-' ~ element_type) ~ '?id=' ~ element.id %}
-        {% else %}
-            {% set edit_url = url('edit-' ~ element_type) ~ '?id=' ~ element.id %}
-        {% endif %}
+        {% set edit_url = url('edit-' ~ element_type, kwargs={'pk': element.id}) %}
         <a class="action-menu-item{% if not can_edit %} disabled{% endif %}"
            {% if can_edit %} href="{{ edit_url }}" {% else %} href="#" data-disabled="true" data-reason="{{ edit_reason }}" {% endif %}>
             {{ _("Edit") }}
         </a>
         {% if has_preview %}
             {% if element_type == "marker" %}
-                {% set preview_url = url('marker-preview') ~ '?id=' ~ element.id %}
+                {% set preview_url = url('marker-preview', kwargs={'pk': element.id}) %}
             {% elif element_type == "artwork" %}
-                {% set preview_url = url('artwork-preview') ~ '?id=' ~ element.id %}
+                {% set preview_url = url('artwork-preview', kwargs={'pk': element.id}) %}
             {% endif %}
             <a class="action-menu-item" href="{{ preview_url }}">{{ _("Preview") }}</a>
         {% endif %}

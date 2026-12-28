@@ -33,7 +33,7 @@ def exhibit_url(request, exhibit):
 
 
 def artwork_url(request, artwork):
-    return public_url(request, f"{reverse('artwork-preview')}?id={artwork.id}")
+    return public_url(request, reverse("artwork-preview", kwargs={"pk": artwork.pk}))
 
 
 def make(url):

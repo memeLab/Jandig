@@ -17,7 +17,7 @@ class TestExhibitDetailUrl(TestCase):
 
     def detail(self, host):
         response = self.client.get(
-            reverse("exhibit-detail"), {"id": self.exhibit.id}, HTTP_HOST=host
+            reverse("exhibit-detail", kwargs={"pk": self.exhibit.id}), HTTP_HOST=host
         )
         assert response.status_code == 200
         return response.content.decode()

@@ -78,11 +78,13 @@ class TestUsedInHtml(TestCase):
                     ):
                         href = reverse(
                             "related-content",
-                            query={"id": content.pk, "type": content.content_type()},
+                            kwargs={
+                                "pk": content.pk,
+                                "element_type": content.content_type(),
+                            },
                         )
                         html = content.used_in_html_string()
                         self.assertHTMLEqual(html, f'<a href="{href}">{text}</a>')
-                        self.assertIn("&amp;type=", html)
 
     def test_unused_content_is_plain_text(self):
         marker = MarkerFactory()
@@ -149,8 +151,8 @@ class TestMarkerThumbnailTemplates(TestCase):
             {"marker": self.marker, "editable": True},
         )
         assert "action-menu-container" in html
-        edit_url = reverse("edit-marker") + f"?id={self.marker.id}"
-        preview_url = reverse("marker-preview") + f"?id={self.marker.id}"
+        edit_url = reverse("edit-marker", kwargs={"pk": self.marker.id})
+        preview_url = reverse("marker-preview", kwargs={"pk": self.marker.id})
         assert edit_url in html
         assert_delete_form(html, "marker", self.marker.id)
         assert preview_url in html
@@ -235,7 +237,7 @@ class TestObjectThumbnailTemplates(TestCase):
             {"object": self.image_object, "editable": True},
         )
         assert "action-menu-container" in html
-        edit_url = reverse("edit-object") + f"?id={self.image_object.id}"
+        edit_url = reverse("edit-object", kwargs={"pk": self.image_object.id})
         assert edit_url in html
         assert_delete_form(html, "object", self.image_object.id)
 
@@ -255,7 +257,7 @@ class TestObjectThumbnailTemplates(TestCase):
             "core/templates/object_thumbnail.jinja2",
             {"object": self.image_object, "editable": True},
         )
-        edit_url = reverse("edit-object") + f"?id={self.image_object.id}"
+        edit_url = reverse("edit-object", kwargs={"pk": self.image_object.id})
         # In use only by self, so edit should be a real link (no data-disabled)
         assert f'href="{edit_url}"' in html
 
@@ -299,8 +301,8 @@ class TestArtworkThumbnailTemplates(TestCase):
         assert self.marker.thumb_img.url in html
         assert self.object.source.url in html
         assert "action-menu-container" in html
-        edit_url = reverse("edit-artwork") + f"?id={self.artwork.id}"
-        preview_url = reverse("artwork-preview") + f"?id={self.artwork.id}"
+        edit_url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
+        preview_url = reverse("artwork-preview", kwargs={"pk": self.artwork.id})
         assert edit_url in html
         assert_delete_form(html, "artwork", self.artwork.id)
         assert preview_url in html
@@ -313,7 +315,7 @@ class TestArtworkThumbnailTemplates(TestCase):
             {"artwork": self.artwork, "editable": True},
         )
         # Edit should still work
-        edit_url = reverse("edit-artwork") + f"?id={self.artwork.id}"
+        edit_url = reverse("edit-artwork", kwargs={"pk": self.artwork.id})
         assert f'href="{edit_url}"' in html
         # Delete should be disabled
         assert 'data-disabled="true"' in html
@@ -346,7 +348,7 @@ class TestExhibitThumbnailTemplates(TestCase):
         assert self.exhibit.name in html
         assert self.exhibit.owner.user.username in html
         assert "action-menu-container" in html
-        edit_url = reverse("edit-ar-exhibit") + f"?id={self.exhibit.id}"
+        edit_url = reverse("edit-ar-exhibit", kwargs={"pk": self.exhibit.id})
         assert edit_url in html
         assert_delete_form(html, "ar-exhibit", self.exhibit.id)
 
@@ -358,6 +360,6 @@ class TestExhibitThumbnailTemplates(TestCase):
         )
         assert self.exhibit.name in html
         assert "action-menu-container" in html
-        edit_url = reverse("edit-mr-exhibit") + f"?id={self.exhibit.id}"
+        edit_url = reverse("edit-mr-exhibit", kwargs={"pk": self.exhibit.id})
         assert edit_url in html
         assert_delete_form(html, "mr-exhibit", self.exhibit.id)
