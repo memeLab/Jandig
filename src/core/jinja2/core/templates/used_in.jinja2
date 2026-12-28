@@ -1,0 +1,15 @@
+{%- set content_type = content.content_type() -%}
+{%- set usage -%}
+    {%- if content_type == "artwork" -%}
+        {{ _("Used in") }} {{ exhibits_count }} {{ _("Exhibits") }}
+    {%- elif content_type == "sound" -%}
+        {{ _("Used in") }} {{ artworks_count }} {{ _("artworks") }} {{ augmenteds_count }} {{ _("objects") }} {{ exhibits_count }} {{ _("exhibits") }}
+    {%- else -%}
+        {{ _("Used in") }} {{ artworks_count }} {{ _("artworks") }} {{ _("and in ") }} {{ exhibits_count }} {{ _("exhibits") }}
+    {%- endif -%}
+{%- endset -%}
+{%- if content.in_use -%}
+    <a href="{{ url('related-content', query={'id': content.id, 'type': content_type}) }}">{{ usage }}</a>
+{%- else -%}
+    {{ usage }}
+{%- endif -%}

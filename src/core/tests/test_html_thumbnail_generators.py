@@ -1,15 +1,24 @@
+from django.db.models import Count
 from django.template import engines
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import override
 
 from core.models import (
+    Exhibit,
     ExhibitTypes,
+    Marker,
+    Object,
+    ObjectExtensions,
+    Sound,
 )
 from core.tests.factory import (
     ArtworkFactory,
     ExhibitFactory,
     MarkerFactory,
     ObjectFactory,
+    SoundFactory,
 )
 from core.tests.utils import get_example_object
 
@@ -30,6 +39,81 @@ def assert_delete_form(html, content_type, pk):
     assert reverse("delete-content") + "?" not in html
 
 
+class TestUsedInHtml(TestCase):
+    def test_used_content_links_and_translations(self):
+        sound = SoundFactory()
+        artwork = ArtworkFactory(sound=sound, augmented__sound=sound)
+        for index in range(2):
+            exhibit = Exhibit.objects.create(
+                owner=artwork.author,
+                name=f"Usage exhibit {index}",
+                slug=f"usage-exhibit-{index}",
+            )
+            exhibit.artworks.add(artwork)
+        exhibit.sounds.add(sound)
+        contents = (
+            Marker.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=artwork.marker_id),
+            Object.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=artwork.augmented_id),
+            Sound.objects.get(pk=sound.pk),
+            artwork,
+        )
+        for language in ("en", "pt-br", "es"):
+            with override(language):
+                media_text = (
+                    f"{_('Used in')} 1 {_('artworks')} {_('and in ')} 2 {_('exhibits')}"
+                )
+                sound_text = f"{_('Used in')} 1 {_('artworks')} 1 {_('objects')} 1 {_('exhibits')}"
+                artwork_text = f"{_('Used in')} 2 {_('Exhibits')}"
+                for content, text in zip(
+                    contents,
+                    (media_text, media_text, sound_text, artwork_text),
+                    strict=True,
+                ):
+                    with self.subTest(
+                        language=language, content=content.content_type()
+                    ):
+                        href = reverse(
+                            "related-content",
+                            query={"id": content.pk, "type": content.content_type()},
+                        )
+                        html = content.used_in_html_string()
+                        self.assertHTMLEqual(html, f'<a href="{href}">{text}</a>')
+                        self.assertIn("&amp;type=", html)
+
+    def test_unused_content_is_plain_text(self):
+        marker = MarkerFactory()
+        obj = ObjectFactory()
+        contents = (
+            Marker.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=marker.pk),
+            Object.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=obj.pk),
+            SoundFactory(),
+            ArtworkFactory(),
+        )
+        with override("en"):
+            for content, text in zip(
+                contents,
+                (
+                    "Used in 0 artworks and in 0 exhibits",
+                    "Used in 0 artworks and in 0 exhibits",
+                    "Used in 0 artworks 0 objects 0 exhibits",
+                    "Used in 0 Exhibits",
+                ),
+                strict=True,
+            ):
+                with self.subTest(content=content.content_type()):
+                    html = content.used_in_html_string()
+                    self.assertHTMLEqual(html, text)
+                    self.assertNotIn("<a", html)
+
+
 class TestMarkerThumbnailTemplates(TestCase):
     def setUp(self):
         self.marker = MarkerFactory(title="Test Marker", author="Test Author")
@@ -42,6 +126,14 @@ class TestMarkerThumbnailTemplates(TestCase):
         assert f'title="{self.marker.title}"' in html
         assert self.marker.print_img.url in html
         assert "<img" in html
+
+    def test_marker_as_html_thumbnail_keeps_cache_version(self):
+        html = self.marker.as_html(height=64, width=96, thumbnail=True)
+        version = int(self.marker.modified.timestamp())
+        assert f'src="{self.marker.thumb_img.url}?v={version}"' in html
+        assert self.marker.print_img.url not in html
+        assert 'height="64"' in html
+        assert 'width="96"' in html
 
     def test_marker_thumbnail_not_editable(self):
         html = render_template(
@@ -106,6 +198,37 @@ class TestObjectThumbnailTemplates(TestCase):
         assert "muted" in html
         assert "<video" in html
 
+    def test_object_as_html_fits_known_dimensions_and_preserves_defaults(self):
+        for source_width, source_height, width, height, expected in (
+            (800, 400, None, None, (320, 160)),
+            (400, 800, 200, 100, (50, 100)),
+            (None, None, 200, 100, (200, 100)),
+        ):
+            with self.subTest(dimensions=(source_width, source_height)):
+                self.image_object.width = source_width
+                self.image_object.height = source_height
+                html = self.image_object.as_html(width=width, height=height)
+                assert f'width="{expected[0]}"' in html
+                assert f'height="{expected[1]}"' in html
+
+    def test_glb_as_html_uses_thumbnail_or_placeholder(self):
+        obj = Object(
+            id=123,
+            source="objects/123/source.glb",
+            file_extension=ObjectExtensions.GLB,
+            title="3D object",
+        )
+        obj.thumbnail = "objects/123/thumbnail.png"
+        html = obj.as_html()
+        assert f'src="{obj.thumbnail.url}"' in html
+        assert obj.source.url not in html
+        obj.thumbnail = None
+        html = obj.as_html()
+        assert 'src="data:image/svg+xml;utf8,' in html
+        assert obj.source.url not in html
+        assert "<img" in html
+        assert "<video" not in html
+
     def test_object_thumbnail_editable(self):
         html = render_template(
             "core/templates/object_thumbnail.jinja2",
@@ -135,6 +258,16 @@ class TestObjectThumbnailTemplates(TestCase):
         edit_url = reverse("edit-object") + f"?id={self.image_object.id}"
         # In use only by self, so edit should be a real link (no data-disabled)
         assert f'href="{edit_url}"' in html
+
+
+class TestSoundHtml(TestCase):
+    def test_audio_controls_and_title_escaping(self):
+        sound = SoundFactory(title='Wind & "rain" <3')
+        self.assertHTMLEqual(
+            sound.as_html(),
+            f'<audio id="{sound.pk}" title="Wind &amp; &quot;rain&quot; &lt;3" '
+            f'src="{sound.file.url}" controls></audio>',
+        )
 
 
 class TestArtworkThumbnailTemplates(TestCase):

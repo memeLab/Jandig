@@ -4,6 +4,7 @@ import random
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import transaction
 from factory import Faker, LazyAttribute, SubFactory, post_generation
 from factory.django import DjangoModelFactory
 
@@ -76,6 +77,25 @@ class ObjectFactory(DjangoModelFactory):
     file_size = Faker("random_int", min=1000, max=1_000_000)
     file_name_original = Faker("slug")
     file_extension = LazyAttribute(lambda obj: obj.source.name.split(".")[-1])
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        file_fields = (
+            "source",
+            "audio_description",
+            "thumbnail",
+            "spritesheet_file",
+            "spritesheet_metadata",
+        )
+        files = {name: kwargs.pop(name) for name in file_fields if name in kwargs}
+        with transaction.atomic(using=cls._meta.database):
+            # File upload paths require the ID assigned by the initial insert.
+            obj = super()._create(model_class, *args, **kwargs)
+            for name, file in files.items():
+                setattr(obj, name, file)
+            if files:
+                obj.save(update_fields=list(files))
+        return obj
 
     @post_generation
     def generate_spritesheet(obj, create, extracted, **kwargs):

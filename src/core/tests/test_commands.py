@@ -1,4 +1,8 @@
-from django.test import TestCase
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.test import TestCase, override_settings
 
 from core.management.commands.generate_artworks import (
     Command as GenerateArtworksCommand,
@@ -9,6 +13,7 @@ from core.management.commands.generate_exhibits import (
 from core.management.commands.generate_markers import Command as GenerateMarkersCommand
 from core.management.commands.generate_objects import Command as GenerateObjectsCommand
 from core.models import Artwork, Exhibit, Marker, Object
+from core.tests.factory import ObjectFactory
 
 
 class TestGenerateObjectsCommand(TestCase):
@@ -46,6 +51,56 @@ class TestGenerateObjectsCommand(TestCase):
             self.assertIsNotNone(obj.file_extension)
             self.assertIsNotNone(obj.file_name_original)
             self.assertIsNotNone(obj.file_size)
+
+    @override_settings(STORAGES=settings.STORAGES)
+    def test_generated_files_are_stored_under_object_id(self):
+        for extension in ("gif", "png"):
+            with self.subTest(extension=extension):
+
+                def create_object(extension=extension, **kwargs):
+                    return ObjectFactory(
+                        source=ContentFile(b"source data", name=f"example.{extension}"),
+                        audio_description=ContentFile(b"audio data", name="audio.mp3"),
+                        thumbnail=ContentFile(b"thumbnail data", name="thumb.png"),
+                        **kwargs,
+                    )
+
+                with patch(
+                    "core.management.commands.generate_objects.ObjectFactory",
+                    side_effect=create_object,
+                ):
+                    GenerateObjectsCommand().handle(count=1)
+
+                obj = Object.objects.latest("id")
+                self.assertEqual(
+                    obj.source.name, f"objects/{obj.pk}/source.{extension}"
+                )
+                with obj.source.open("rb") as source:
+                    self.assertEqual(source.read(), b"source data")
+                self.assertEqual(
+                    obj.audio_description.name,
+                    f"objects/{obj.pk}/audio_description.mp3",
+                )
+                self.assertEqual(obj.thumbnail.name, f"objects/{obj.pk}/thumbnail.png")
+                self.assertTrue(
+                    obj.audio_description.storage.exists(obj.audio_description.name)
+                )
+                self.assertTrue(obj.thumbnail.storage.exists(obj.thumbnail.name))
+                if extension == "gif":
+                    self.assertEqual(
+                        obj.spritesheet_file.name, f"objects/{obj.pk}/spritesheet.png"
+                    )
+                    self.assertEqual(
+                        obj.spritesheet_metadata.name, f"objects/{obj.pk}/metadata.json"
+                    )
+                    self.assertTrue(
+                        obj.spritesheet_file.storage.exists(obj.spritesheet_file.name)
+                    )
+                    self.assertTrue(
+                        obj.spritesheet_metadata.storage.exists(
+                            obj.spritesheet_metadata.name
+                        )
+                    )
 
 
 class TestGenerateMarkersCommand(TestCase):
@@ -112,6 +167,11 @@ class TestGenerateArtworksCommand(TestCase):
             self.assertIsNotNone(artwork.description)
             self.assertIsNotNone(artwork.augmented)
             self.assertIsNotNone(artwork.marker)
+            self.assertTrue(
+                artwork.augmented.source.name.startswith(
+                    f"objects/{artwork.augmented_id}/"
+                )
+            )
         self.assertEqual(Object.objects.count(), 10)
         self.assertEqual(Marker.objects.count(), 10)
 

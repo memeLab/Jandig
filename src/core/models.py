@@ -6,10 +6,8 @@ from django.core.files.base import ContentFile as CF
 from django.db import models
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
-from django.urls import reverse
-from django.utils.html import escape
+from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
-from fast_html import a, audio, img, render, video
 
 from core.marker_utils import delete_marker_files
 from users.models import Profile
@@ -27,33 +25,21 @@ DEFAULT_MARKER_PREVIEW_WIDTH = 320
 
 SCALE_REGEX = r"[\d\.\d]+"
 
-USED_IN = _("Used in")
-
 
 class ContentMixin:
     def content_type(self):
         return self.__class__.__name__.lower()
 
     def used_in_html_string(self):
-        used_in = "{} {} {} {} {} {}".format(
-            USED_IN,
-            self.artworks_count,
-            _("artworks"),
-            _("and in "),
-            self.exhibits_count,
-            _("exhibits"),
+        return render_to_string(
+            "core/templates/used_in.jinja2",
+            {
+                "content": self,
+                "artworks_count": self.artworks_count,
+                "exhibits_count": self.exhibits_count,
+            },
+            using="jinja2",
         )
-        if self.in_use:
-            return render(
-                a(
-                    used_in,
-                    href=reverse(
-                        "related-content",
-                        query={"id": self.id, "type": self.content_type()},
-                    ),
-                )
-            )
-        return used_in
 
 
 class SoundExtensions(models.TextChoices):
@@ -120,39 +106,22 @@ class Sound(ContentMixin, models.Model):
         return self.exhibits.count()
 
     def used_in_html_string(self):
-        used_in = "{} {} {} {} {} {} {}".format(
-            USED_IN,
-            self.artworks_count,
-            _("artworks"),
-            self.augmenteds_count,
-            _("objects"),
-            self.exhibits_count,
-            _("exhibits"),
+        return render_to_string(
+            "core/templates/used_in.jinja2",
+            {
+                "content": self,
+                "artworks_count": self.artworks_count,
+                "augmenteds_count": self.augmenteds_count,
+                "exhibits_count": self.exhibits_count,
+            },
+            using="jinja2",
         )
 
-        if self.in_use:
-            return render(
-                a(
-                    used_in,
-                    href=reverse(
-                        "related-content",
-                        query={"id": self.id, "type": self.content_type()},
-                    ),
-                )
-            )
-        return used_in
-
     def as_html(self):
-        attributes = {
-            "id": self.id,
-            "title": escape(self.title),
-            "src": self.file.url,
-        }
-        return render(
-            audio(
-                **attributes,
-                controls=True,
-            )
+        return render_to_string(
+            "core/templates/sound.jinja2",
+            {"sound": self},
+            using="jinja2",
         )
 
 
@@ -201,19 +170,15 @@ class Marker(ContentMixin, models.Model):
         width: int = DEFAULT_MARKER_PREVIEW_WIDTH,
         thumbnail: bool = False,
     ):
-        image = self.thumb_img if thumbnail else self.print_img
-        src = image.url + f"?v={int(self.modified.timestamp())}"
-        attributes = {
-            "id": self.id,
-            "title": escape(self.title),
-            "src": src,
-        }
-        return render(
-            img(
-                **attributes,
-                height=height,
-                width=width,
-            )
+        return render_to_string(
+            "core/templates/marker.jinja2",
+            {
+                "marker": self,
+                "height": height,
+                "width": width,
+                "thumbnail": thumbnail,
+            },
+            using="jinja2",
         )
 
 
@@ -429,46 +394,15 @@ class Object(ContentMixin, models.Model):
         return self.file_extension in [ObjectExtensions.GLB]
 
     def as_html(self, height: int | None = None, width: int | None = None):
-        attributes = {
-            "id": self.id,
-            "title": escape(self.title),
-            "src": self.source.url,
-        }
-        max_w = width if width else DEFAULT_OBJECT_PREVIEW_WIDTH
-        max_h = height if height else DEFAULT_OBJECT_PREVIEW_HEIGHT
-
-        if self.width and self.height:
-            ratio = min(max_w / self.width, max_h / self.height)
-            attributes["width"] = int(self.width * ratio)
-            attributes["height"] = int(self.height * ratio)
-        else:
-            attributes["width"] = max_w
-            attributes["height"] = max_h
-
-        if self.is_video:
-            return render(
-                video(
-                    autoplay=True,
-                    loop=True,
-                    muted=True,
-                    **attributes,
-                )
-            )
-        elif self.is_3d:
-            if self.thumbnail:
-                attributes["src"] = self.thumbnail.url
-            else:
-                # Fallback to a placeholder if no thumbnail is available
-                attributes["src"] = (
-                    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><rect width='30' height='30' fill='red'/></svg>"
-                )
-            return render(
-                img(
-                    **attributes,
-                )
-            )
-        else:
-            return render(img(**attributes))
+        return render_to_string(
+            "core/templates/object.jinja2",
+            {
+                "object": self,
+                "height": height or DEFAULT_OBJECT_PREVIEW_HEIGHT,
+                "width": width or DEFAULT_OBJECT_PREVIEW_WIDTH,
+            },
+            using="jinja2",
+        )
 
 
 @pghistory.track()
@@ -515,22 +449,11 @@ class Artwork(ContentMixin, models.Model):
         return self.title
 
     def used_in_html_string(self):
-        used_in = "{} {} {}".format(
-            USED_IN,
-            self.exhibits_count,
-            _("Exhibits"),
+        return render_to_string(
+            "core/templates/used_in.jinja2",
+            {"content": self, "exhibits_count": self.exhibits_count},
+            using="jinja2",
         )
-        if self.in_use:
-            return render(
-                a(
-                    used_in,
-                    href=reverse(
-                        "related-content",
-                        query={"id": self.id, "type": self.content_type()},
-                    ),
-                )
-            )
-        return used_in
 
 
 @pghistory.track()

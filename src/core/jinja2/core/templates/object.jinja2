@@ -1,0 +1,27 @@
+{% if object.width and object.height %}
+    {% set ratio = [width / object.width, height / object.height] | min %}
+    {% set width = (object.width * ratio) | int %}
+    {% set height = (object.height * ratio) | int %}
+{% endif %}
+{% if object.is_video %}
+    <video id="{{ object.id }}"
+           title="{{ object.title }}"
+           src="{{ object.source.url }}"
+           width="{{ width }}"
+           height="{{ height }}"
+           autoplay
+           loop
+           muted>
+    </video>
+{% else %}
+    {% if object.is_3d %}
+        {% set src = object.thumbnail.url if object.thumbnail else "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><rect width='30' height='30' fill='red'/></svg>" %}
+    {% else %}
+        {% set src = object.source.url %}
+    {% endif %}
+    <img id="{{ object.id }}"
+         title="{{ object.title }}"
+         src="{{ src }}"
+         width="{{ width }}"
+         height="{{ height }}">
+{% endif %}

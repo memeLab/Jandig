@@ -1,0 +1,6 @@
+{% set image = marker.thumb_img if thumbnail else marker.print_img %}
+<img id="{{ marker.id }}"
+     title="{{ marker.title }}"
+     src="{{ image.url }}?v={{ marker.modified.timestamp() | int }}"
+     height="{{ height }}"
+     width="{{ width }}">

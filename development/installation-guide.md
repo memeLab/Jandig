@@ -40,7 +40,7 @@ If you are receiving the following error using Windows and Docker, that means yo
 
 
 ### ERROR - Minio
-If you encounter a screen as the image below, or some error message related to Minio, it's very likely that the `USE_MINIO` in **.env** file is set to True. To correct this, set it to False (`USE_MINIO=False`).
+If you encounter a screen as the image below, or some error message related to Minio, check `STORAGE_BACKEND` in your env file. Use `STORAGE_BACKEND=minio` only when the MinIO container is running (docker compose); without Docker, use `STORAGE_BACKEND=local`.
 
 ![env-file](./images/installation-guide-minio.png)
 
