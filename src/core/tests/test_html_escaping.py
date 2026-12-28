@@ -1,7 +1,7 @@
-"""Guard the escaping of user-supplied text rendered through fast_html.
+"""Guard escaping in the Jinja media fragments returned by as_html.
 
-`fast_html` escapes nothing, and the modal templates render its output with
-`| safe`, so anything reaching an attribute unescaped is a stored XSS. See #888.
+Modal templates and admin previews mark these fragments safe, so their
+user-supplied attributes must be escaped by the media templates. See #888.
 """
 
 from django.test import TestCase
@@ -18,16 +18,7 @@ from users.models import User
 BREAKOUT = '" onerror="alert(1)'
 
 
-class TestFastHtmlEscaping(TestCase):
-    def test_fast_html_still_does_not_escape(self):
-        """If this ever fails, fast_html started escaping and the call-site
-        escaping below could be reconsidered. Until then it is load-bearing."""
-        from fast_html import img, render
-
-        assert render(img(src="x", title=BREAKOUT)) == (
-            f'<img src="x" title="{BREAKOUT}">'
-        )
-
+class TestMediaHtmlEscaping(TestCase):
     def test_a_marker_title_cannot_break_out_of_the_attribute(self):
         marker = MarkerFactory(title=BREAKOUT)
 

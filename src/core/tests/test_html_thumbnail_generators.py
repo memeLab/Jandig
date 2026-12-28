@@ -4,12 +4,15 @@ from django.urls import reverse
 
 from core.models import (
     ExhibitTypes,
+    Object,
+    ObjectExtensions,
 )
 from core.tests.factory import (
     ArtworkFactory,
     ExhibitFactory,
     MarkerFactory,
     ObjectFactory,
+    SoundFactory,
 )
 from core.tests.utils import get_example_object
 
@@ -42,6 +45,14 @@ class TestMarkerThumbnailTemplates(TestCase):
         assert f'title="{self.marker.title}"' in html
         assert self.marker.print_img.url in html
         assert "<img" in html
+
+    def test_marker_as_html_thumbnail_keeps_cache_version(self):
+        html = self.marker.as_html(height=64, width=96, thumbnail=True)
+        version = int(self.marker.modified.timestamp())
+        assert f'src="{self.marker.thumb_img.url}?v={version}"' in html
+        assert self.marker.print_img.url not in html
+        assert 'height="64"' in html
+        assert 'width="96"' in html
 
     def test_marker_thumbnail_not_editable(self):
         html = render_template(
@@ -106,6 +117,37 @@ class TestObjectThumbnailTemplates(TestCase):
         assert "muted" in html
         assert "<video" in html
 
+    def test_object_as_html_fits_known_dimensions_and_preserves_defaults(self):
+        for source_width, source_height, width, height, expected in (
+            (800, 400, None, None, (320, 160)),
+            (400, 800, 200, 100, (50, 100)),
+            (None, None, 200, 100, (200, 100)),
+        ):
+            with self.subTest(dimensions=(source_width, source_height)):
+                self.image_object.width = source_width
+                self.image_object.height = source_height
+                html = self.image_object.as_html(width=width, height=height)
+                assert f'width="{expected[0]}"' in html
+                assert f'height="{expected[1]}"' in html
+
+    def test_glb_as_html_uses_thumbnail_or_placeholder(self):
+        obj = Object(
+            id=123,
+            source="objects/123/source.glb",
+            file_extension=ObjectExtensions.GLB,
+            title="3D object",
+        )
+        obj.thumbnail = "objects/123/thumbnail.png"
+        html = obj.as_html()
+        assert f'src="{obj.thumbnail.url}"' in html
+        assert obj.source.url not in html
+        obj.thumbnail = None
+        html = obj.as_html()
+        assert 'src="data:image/svg+xml;utf8,' in html
+        assert obj.source.url not in html
+        assert "<img" in html
+        assert "<video" not in html
+
     def test_object_thumbnail_editable(self):
         html = render_template(
             "core/templates/object_thumbnail.jinja2",
@@ -135,6 +177,16 @@ class TestObjectThumbnailTemplates(TestCase):
         edit_url = reverse("edit-object") + f"?id={self.image_object.id}"
         # In use only by self, so edit should be a real link (no data-disabled)
         assert f'href="{edit_url}"' in html
+
+
+class TestSoundHtml(TestCase):
+    def test_audio_controls_and_title_escaping(self):
+        sound = SoundFactory(title='Wind & "rain" <3')
+        self.assertHTMLEqual(
+            sound.as_html(),
+            f'<audio id="{sound.pk}" title="Wind &amp; &quot;rain&quot; &lt;3" '
+            f'src="{sound.file.url}" controls></audio>',
+        )
 
 
 class TestArtworkThumbnailTemplates(TestCase):
