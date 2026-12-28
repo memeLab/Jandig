@@ -86,4 +86,49 @@ class TestUpdateProfile(TestCase):
             },
         )
         assert response.status_code == 200
-        assert "Email address must be unique" in response.content.decode()
+        assert "E-mail taken" in response.content.decode()
+
+    def _post_profile(self, **overrides):
+        data = {
+            "username": "testuser",
+            "email": "test@example.com",
+            "personal_site": "https://example.com",
+        }
+        data.update(overrides)
+        return self.client.post(reverse("edit-profile"), data)
+
+    def test_update_profile_rejects_case_variant_duplicates(self):
+        get_user_model().objects.create_user(
+            username="existinguser",
+            email="existing@example.com",
+            password=DEFAULT_VALID_PASSWORD,
+        )
+        self.client.login(username="testuser", password=DEFAULT_VALID_PASSWORD)
+        response = self._post_profile(
+            username="EXISTINGUSER", email="EXISTING@EXAMPLE.COM"
+        )
+        assert response.status_code == 200
+        errors = response.context["form_profile"].errors
+        assert errors["username"] == ["Username already in use"]
+        assert errors["email"] == ["E-mail taken"]
+
+    def test_update_profile_allows_changing_case_of_own_values(self):
+        self.client.login(username="testuser", password=DEFAULT_VALID_PASSWORD)
+        response = self._post_profile(username="TestUser", email="Test@Example.com")
+        assert response.status_code == 302
+        self.user.refresh_from_db()
+        assert self.user.username == "TestUser"
+
+    def test_update_profile_applies_signup_username_rules(self):
+        self.client.login(username="testuser", password=DEFAULT_VALID_PASSWORD)
+        for username, error in [
+            ("bad name!", "Enter a valid username."),
+            ("me@example.com", "Username cannot contain @"),
+            ("a" * 21, "Ensure this value has at most 20 characters (it has 21)."),
+        ]:
+            response = self._post_profile(username=username)
+            assert response.status_code == 200
+            assert error in response.context["form_profile"].errors["username"][0]
+
+        response = self._post_profile(username="a" * 20)
+        assert response.status_code == 302

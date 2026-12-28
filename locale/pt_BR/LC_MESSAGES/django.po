@@ -269,13 +269,13 @@ msgstr "O endereço de e-mail deve ser único"
 msgid "username / email"
 msgstr "nome de usuário / email"
 
-#: src/users/forms.py:140
-msgid "Username/email not found"
-msgstr "Nome de usuário / email não encontrado"
+#: src/users/forms.py
+msgid "Incorrect username/email or password."
+msgstr "Nome de usuário/email ou senha incorretos."
 
-#: src/users/forms.py:150
-msgid "Wrong password!"
-msgstr "Senha errada"
+#: src/users/forms.py
+msgid "Username cannot contain @"
+msgstr "O nome de usuário não pode conter @"
 
 #: src/users/views.py:80
 msgid ""

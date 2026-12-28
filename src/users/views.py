@@ -1,12 +1,7 @@
 import logging
 
 from django.conf import settings
-from django.contrib.auth import (
-    authenticate,
-    get_user_model,
-    login,
-    update_session_auth_hash,
-)
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordResetView
 from django.contrib.messages.views import SuccessMessageMixin
@@ -45,10 +40,7 @@ def signup(request):
         form = SignupForm(request.POST)
 
         if form.is_valid():
-            form.save()
-            username = form.cleaned_data.get("username")
-            raw_password = form.cleaned_data.get("password1")
-            user = authenticate(username=username, password=raw_password)
+            user = form.save()
             login(request, user)
             return redirect("home")
 
