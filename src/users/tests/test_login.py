@@ -82,29 +82,50 @@ class TestLogin(TestCase):
         # Should be redirected to the profile page after successful login
         assert response.status_code == 302
 
-    def test_login_with_invalid_username(self):
-        response = self.client.post(
-            reverse("login"),
-            {"username": "invaliduser", "password": DEFAULT_VALID_PASSWORD},
-        )
-        # Should return to login page with error
-        assert response.status_code == 200
-        assert "Username/email not found" in response.content.decode()
+    def test_login_errors_do_not_reveal_which_accounts_exist(self):
+        for username, password in [
+            ("invaliduser", DEFAULT_VALID_PASSWORD),
+            ("invalid@example.com", DEFAULT_VALID_PASSWORD),
+            (self.username, "WrongPassword123"),
+            (self.email, "WrongPassword123"),
+        ]:
+            response = self.client.post(
+                reverse("login"), {"username": username, "password": password}
+            )
+            assert response.status_code == 200
+            assert response.context["form"].non_field_errors() == [
+                "Incorrect username/email or password."
+            ]
 
-    def test_login_with_invalid_email(self):
+    def test_login_inactive_user_is_rejected(self):
+        self.user.is_active = False
+        self.user.save()
         response = self.client.post(
             reverse("login"),
-            {"username": "invalid@example.com", "password": DEFAULT_VALID_PASSWORD},
+            {"username": self.username, "password": DEFAULT_VALID_PASSWORD},
         )
-        # Should return to login page with error
         assert response.status_code == 200
-        assert "Username/email not found" in response.content.decode()
+        assert "_auth_user_id" not in self.client.session
 
-    def test_login_with_invalid_password(self):
+    def test_login_with_legacy_case_variant_duplicates(self):
+        """Duplicates created before uniqueness was case-insensitive must not 500."""
+        other = get_user_model().objects.create_user(
+            username="TESTUSER",
+            email="TEST@EXAMPLE.COM",
+            password="OtherPassword123!",
+        )
+        for username in [self.username, self.email]:
+            self.client.logout()
+            response = self.client.post(
+                reverse("login"),
+                {"username": username, "password": DEFAULT_VALID_PASSWORD},
+            )
+            assert response.status_code == 302
+            assert self.client.session["_auth_user_id"] == str(self.user.pk)
+
         response = self.client.post(
             reverse("login"),
-            {"username": self.username, "password": "WrongPassword123"},
+            {"username": "testuser", "password": "OtherPassword123!"},
         )
-        # Should return to login page with error
-        assert response.status_code == 200
-        assert "Wrong password!" in response.content.decode()
+        assert response.status_code == 302
+        assert self.client.session["_auth_user_id"] == str(other.pk)

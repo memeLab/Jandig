@@ -1,9 +1,10 @@
 import logging
 
 from django import forms
-from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.forms import PasswordChangeForm as OrigPasswordChangeForm
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.utils.translation import gettext_lazy as _
 
 from .choices import COUNTRY_CHOICES
@@ -11,6 +12,43 @@ from .choices import COUNTRY_CHOICES
 log = logging.getLogger(__name__)
 
 User = get_user_model()
+
+USERNAME_MAX_LENGTH = 20
+
+
+def _other_users(user):
+    users = User.objects.all()
+    if user is not None and user.pk is not None:
+        users = users.exclude(pk=user.pk)
+    return users
+
+
+def clean_username_for(username, user=None):
+    """Rules every form that sets a username must apply.
+
+    "@" is reserved so that login can tell usernames and e-mails apart.
+    """
+    if not username:
+        return username
+    if "@" in username:
+        raise forms.ValidationError(_("Username cannot contain @"))
+    if _other_users(user).filter(username__iexact=username).exists():
+        raise forms.ValidationError(_("Username already in use"))
+    return username
+
+
+def clean_email_for(email, user=None):
+    if email and _other_users(user).filter(email__iexact=email).exists():
+        raise forms.ValidationError(_("E-mail taken"))
+    return email
+
+
+def username_field():
+    return forms.CharField(
+        max_length=USERNAME_MAX_LENGTH,
+        validators=[UnicodeUsernameValidator()],
+        help_text=_("Your username"),
+    )
 
 
 class SignupForm(UserCreationForm):
@@ -23,10 +61,7 @@ class SignupForm(UserCreationForm):
         help_text=_("Your e-mail address"),
     )
 
-    username = forms.CharField(
-        max_length=20,
-        help_text=_("Your username"),
-    )
+    username = username_field()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -40,12 +75,11 @@ class SignupForm(UserCreationForm):
         model = User
         fields = ["email", "username", "password1", "password2"]
 
-    def clean_email(self):
-        email = self.cleaned_data.get("email", None)
-        if email and User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError(_("E-mail taken"))
+    def clean_username(self):
+        return clean_username_for(self.cleaned_data.get("username"))
 
-        return email
+    def clean_email(self):
+        return clean_email_for(self.cleaned_data.get("email"))
 
 
 class PasswordChangeForm(OrigPasswordChangeForm):
@@ -81,10 +115,7 @@ class ProfileForm(forms.ModelForm):
         max_length=254,
         help_text=_("Your e-mail address"),
     )
-    username = forms.CharField(
-        max_length=12,
-        help_text=_("Your username"),
-    )
+    username = username_field()
     country = forms.ChoiceField(choices=COUNTRY_CHOICES, required=False)
     bio = forms.CharField(
         max_length=500,
@@ -99,59 +130,21 @@ class ProfileForm(forms.ModelForm):
     )
 
     def clean_username(self):
-        username = self.cleaned_data.get("username")
-        if (
-            username
-            and User.objects.filter(username=username)
-            .exclude(username=self.instance.user.username)
-            .exists()
-        ):
-            raise forms.ValidationError(_("Username already in use"))
-        return username
+        return clean_username_for(self.cleaned_data.get("username"), self.instance.user)
 
     def clean_email(self):
-        email = self.cleaned_data.get("email")
-        if (
-            email
-            and User.objects.filter(email=email)
-            .exclude(username=self.instance.user.username)
-            .exists()
-        ):
-            raise forms.ValidationError(_("Email address must be unique"))
-
-        return email
+        return clean_email_for(self.cleaned_data.get("email"), self.instance.user)
 
 
 class LoginForm(AuthenticationForm):
+    # The same message for unknown accounts and wrong passwords, so the form
+    # does not reveal which accounts exist.
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": _("Incorrect username/email or password."),
+    }
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["username"].widget.attrs["placeholder"] = _("username / email")
         self.fields["password"].widget.attrs["placeholder"] = _("password")
-
-    def clean(self):
-        username_or_email = self.cleaned_data.get("username", "")
-
-        try:
-            if "@" in username_or_email:
-                user = User.objects.get(email__iexact=username_or_email.lower())
-            else:
-                user = User.objects.get(username__iexact=username_or_email.lower())
-        except User.DoesNotExist:
-            raise forms.ValidationError(_("Username/email not found"))
-
-        self.cleaned_data["username"] = user.username
-
-        password = self.cleaned_data.get("password")
-
-        logged_user = authenticate(
-            self.request, username=user.username, password=password
-        )
-        if logged_user is None:
-            raise forms.ValidationError(_("Wrong password!"))
-
-        self.user = logged_user
-
-        return self.cleaned_data
-
-    def get_user(self):
-        return getattr(self, "user", None)

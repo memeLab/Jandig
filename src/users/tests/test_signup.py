@@ -27,6 +27,23 @@ class TestSignup(TestCase):
         assert response.status_code == 302
         user = get_user_model().objects.get(username="test")
         assert user.email == "test@example.com"
+        assert self.client.session["_auth_user_id"] == str(user.pk)
+
+    def test_signup_rejects_at_sign_in_username(self):
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "username": "test@example.com",
+                "email": "other@example.com",
+                "password1": DEFAULT_VALID_PASSWORD,
+                "password2": DEFAULT_VALID_PASSWORD,
+            },
+        )
+        assert response.status_code == 200
+        assert response.context["form"].errors["username"] == [
+            "Username cannot contain @"
+        ]
+        assert not get_user_model().objects.filter(username="test@example.com").exists()
 
     def test_signup_with_repeated_email(self):
         # First signup
@@ -124,7 +141,7 @@ class TestSignup(TestCase):
         )
         # Not redirected, should return with 200 to show the form again and errors
         assert response.status_code == 200
-        assert "A user with that username already exists." in response.content.decode()
+        assert "Username already in use" in response.content.decode()
 
     def test_signup_with_case_sensitive_username(self):
         # First signup
@@ -152,7 +169,7 @@ class TestSignup(TestCase):
         )
         # Not redirected, should return with 200 to show the form again and errors
         assert response.status_code == 200
-        assert "A user with that username already exists." in response.content.decode()
+        assert "Username already in use" in response.content.decode()
 
     def test_case_sensitive_email(self):
         # First signup
@@ -208,7 +225,7 @@ class TestSignup(TestCase):
         )
         # Not redirected, should return with 200 to show the form again and errors
         assert response.status_code == 200
-        assert "A user with that username already exists." in response.content.decode()
+        assert "Username already in use" in response.content.decode()
         assert "E-mail taken" in response.content.decode()
 
     def test_signup_with_username_with_special_characters(self):

@@ -52,5 +52,6 @@ class TestChangePassword(TestCase):
             },
         )
         assert response.status_code == 200
+        assert response.context["form_password"].errors["new_password2"]
         self.user.refresh_from_db()
         assert self.user.check_password(DEFAULT_VALID_PASSWORD)
