@@ -887,15 +887,6 @@ wheels = [
 ]
 
 [[package]]
-name = "fast-html"
-version = "1.0.12"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/07/ed/728ce00793837c858a7ce787b13c238ff6ce660878dcb72c2fb8994cd411/fast_html-1.0.12.tar.gz", hash = "sha256:2a8dc0fa97e18481f5260c9d74bb8a0a09ce4339ede0708dfe605b281cb5211f", size = 8320, upload-time = "2025-04-21T10:30:26.672Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/31/17f12a12a4f453882cf95623c29ba763353bf43ef9518da8209f69f7054d/fast_html-1.0.12-py3-none-any.whl", hash = "sha256:b93a6f5326484a7930ebb872ac8c4aa0afb7b8c6e85611064f39d360651fefe5", size = 9202, upload-time = "2025-04-21T10:30:25.651Z" },
-]
-
-[[package]]
 name = "ghp-import"
 version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1069,7 +1060,6 @@ dependencies = [
     { name = "djangorestframework" },
     { name = "djangorestframework-simplejwt" },
     { name = "drf-nested-routers" },
-    { name = "fast-html" },
     { name = "granian", extra = ["reload"] },
     { name = "jinja2" },
     { name = "markupsafe" },
@@ -1119,7 +1109,6 @@ requires-dist = [
     { name = "djangorestframework", specifier = "~=3.15" },
     { name = "djangorestframework-simplejwt", specifier = ">=5.5.0" },
     { name = "drf-nested-routers", specifier = "~=0.94" },
-    { name = "fast-html", specifier = ">=1.0.11" },
     { name = "granian", extras = ["reload"], specifier = ">=2.5.0" },
     { name = "jinja2", specifier = "~=3.1" },
     { name = "markupsafe", specifier = "~=3.0" },
