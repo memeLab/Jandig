@@ -284,6 +284,83 @@ class TestContentApiV2(TestCase):
         response = self.client.get("/api/v2/exhibits/", {"owner": 99999})
         self.assertEqual(response.json()["results"], [])
 
+    def test_exhibit_type_filters(self):
+        mr_exhibit = Exhibit.objects.create(
+            owner=self.profile,
+            name="MR exhibit",
+            slug="mr-exhibit",
+            exhibit_type=ExhibitTypes.MR,
+        )
+        for exhibit_type, expected in (
+            ("AR", self.exhibit),
+            ("MR", mr_exhibit),
+        ):
+            with self.subTest(exhibit_type=exhibit_type):
+                response = self.client.get(
+                    "/api/v2/exhibits/", {"exhibit_type": exhibit_type}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 1)
+                self.assertEqual(
+                    [item["id"] for item in response.json()["results"]],
+                    [expected.pk],
+                )
+
+    def test_exhibit_type_filter_combines_with_filters_and_pagination(self):
+        other = User.objects.create_user(username="other").profile
+        matching = [
+            Exhibit.objects.create(
+                owner=self.profile,
+                name=f"MR exhibit {index}",
+                slug=f"mr-exhibit-{index}",
+                exhibit_type=ExhibitTypes.MR,
+            )
+            for index in range(2)
+        ]
+        Exhibit.objects.create(
+            owner=other,
+            name="Other MR exhibit",
+            slug="other-mr-exhibit",
+            exhibit_type=ExhibitTypes.MR,
+        )
+        Exhibit.objects.create(
+            owner=self.profile,
+            name="Unrelated",
+            slug="unrelated-mr",
+            exhibit_type=ExhibitTypes.MR,
+        )
+        response = self.client.get(
+            "/api/v2/exhibits/",
+            {
+                "exhibit_type": "MR",
+                "owner": self.profile.pk,
+                "profile_id": self.profile.pk,
+                "search": "EXHIBIT",
+                "limit": 1,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 2)
+        self.assertEqual(response.json()["results"][0]["id"], matching[1].pk)
+        self.assertIn("exhibit_type=MR", response.json()["next"])
+        next_page = self.client.get(response.json()["next"])
+        self.assertEqual(next_page.status_code, 200)
+        self.assertEqual(next_page.json()["count"], 2)
+        self.assertEqual(next_page.json()["results"][0]["id"], matching[0].pk)
+        self.assertIsNone(next_page.json()["next"])
+
+    def test_exhibit_type_filter_handles_empty_results_and_invalid_values(self):
+        response = self.client.get("/api/v2/exhibits/", {"exhibit_type": "MR"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 0)
+        self.assertEqual(response.json()["results"], [])
+        for exhibit_type in ("invalid", "", "mr", "ar"):
+            with self.subTest(exhibit_type=exhibit_type):
+                response = self.client.get(
+                    "/api/v2/exhibits/", {"exhibit_type": exhibit_type}
+                )
+                self.assertEqual(response.status_code, 422)
+
     def test_exhibit_list_does_not_load_related_content(self):
         for index in range(3):
             exhibit = Exhibit.objects.create(

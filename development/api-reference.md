@@ -90,11 +90,14 @@ Empty or nonexistent exhibits return an empty paginated result with
 `count: 0` and `results: []`. Invalid or empty `exhibit_id` values return HTTP
 422. Omitting the filter retains the unfiltered list behavior. V1 is unchanged.
 
-The exhibit list is ordered newest ID first and supports `?owner=<profile_id>`
-and `?search=<name substring>` together or separately. Search is
-case-insensitive and matches the name only. Non-integer or empty `owner`
-values return HTTP 422 (unlike v1's empty result). Pagination links preserve
-these filters.
+The exhibit list is ordered newest ID first and supports `?owner=<profile_id>`,
+`?profile_id=<profile_id>`, `?search=<name substring>`, and `?exhibit_type=AR`
+or `?exhibit_type=MR`. Filters can be combined using AND, for example
+`/api/v2/exhibits/?profile_id=2&exhibit_type=MR`. Search is case-insensitive
+and matches the name only. Non-integer or empty `owner` values return HTTP
+422 (unlike v1's empty result). The `exhibit_type` filter accepts only the
+uppercase values `AR` and `MR`; empty or invalid values return HTTP 422.
+Omitting it returns both types. Pagination links preserve these filters.
 
 V2 returns JSON by default and supports `?format=modal` on marker, object,
 artwork, and sound detail endpoints for the site's HTML fragments. It does

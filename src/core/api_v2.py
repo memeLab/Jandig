@@ -538,6 +538,7 @@ def list_exhibits(
     owner: int | None = None,
     search: str | None = None,
     profile_id: int | None = None,
+    exhibit_type: ExhibitTypes | None = None,
 ):
     check_format(format)
     queryset = exhibit_queryset()
@@ -547,6 +548,8 @@ def list_exhibits(
         queryset = queryset.filter(owner_id=profile_id)
     if search:
         queryset = queryset.filter(name__icontains=search)
+    if exhibit_type is not None:
+        queryset = queryset.filter(exhibit_type=exhibit_type)
     return paginate(request, queryset)
 
 
