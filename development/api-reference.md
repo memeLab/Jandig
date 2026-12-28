@@ -2,18 +2,103 @@
 
 ## API v2
 
-The read-only v2 API currently provides `/api/v2/markers/` and
-`/api/v2/objects/`, plus detail endpoints at `/api/v2/markers/<id>/` and
-`/api/v2/objects/<id>/`. Other endpoints remain available in v1 only.
+The read-only v2 API provides `/api/v2/markers/`, `/api/v2/objects/`,
+`/api/v2/artworks/`, `/api/v2/profiles/`, `/api/v2/sounds/`, and
+`/api/v2/exhibits/`, plus detail endpoints at `/api/v2/<resource>/<id>/`.
+
+`GET /api/v2/` returns a JSON index with absolute URLs to the available
+`markers`, `objects`, `artworks`, `profiles`, `sounds`, and `exhibits` collection
+endpoints, plus a `docs` link to the interactive documentation at `/api/v2/docs`.
 
 V2 retains the v1 fields, ordering, file URLs, and limit/offset pagination,
-except that `owner` is a numeric profile ID and an object's `sound` is a
-numeric sound ID or `null` instead of a nested object. Profiles and sounds can
-currently be retrieved through their v1 endpoints. Content is publicly
+except that relationships are absolute URLs to related v2 detail or
+collection endpoints instead of nested objects or numeric IDs:
+
+| Field | Target |
+|---|---|
+| Marker, object, sound, and exhibit `owner` | `/api/v2/profiles/<id>/` |
+| Artwork `author` | `/api/v2/profiles/<id>/` |
+| Artwork `marker` | `/api/v2/markers/<id>/` |
+| Artwork `augmented` | `/api/v2/objects/<id>/` |
+| Object and artwork `sound` | `/api/v2/sounds/<id>/`, or `null` |
+| Exhibit `artworks` | `/api/v2/artworks/?exhibit_id=<exhibit_id>` |
+| Exhibit `augmenteds` | `/api/v2/objects/?exhibit_id=<exhibit_id>` |
+| Exhibit `sounds` | `/api/v2/sounds/?exhibit_id=<exhibit_id>` |
+| Profile `artworks` | `/api/v2/artworks/?profile_id=<profile_id>` |
+| Profile `markers` | `/api/v2/markers/?profile_id=<profile_id>` |
+| Profile `objects` | `/api/v2/objects/?profile_id=<profile_id>` |
+| Profile `sounds` | `/api/v2/sounds/?profile_id=<profile_id>` |
+| Profile `exhibits` | `/api/v2/exhibits/?profile_id=<profile_id>` |
+
+Resource `id` fields and the profile's `user_id` remain numeric. Profiles
+retain the v1 `id`, `username`, and `user_id` fields. Both profile list and detail
+responses additionally include:
+
+* `bio`, `country` (country code), `country_name` (readable label), and
+  `personal_site`. Unfilled values are empty strings.
+* `public_profile_url`, an absolute website URL, or `null` for accounts without
+  a username.
+* `artworks_count`, `markers_count`, `objects_count`, `sounds_count`, and
+  `exhibits_count`. These count content authored by the profile (artworks) or
+  owned by it (other resources), and are `0` for empty collections.
+* `artworks`, `markers`, `objects`, `sounds`, and `exhibits`, each an absolute
+  URL to a paginated collection filtered by `profile_id`. For example:
+  `"exhibits": "https://jandig.app/api/v2/exhibits/?profile_id=2"`.
+
+The marker, object, artwork, sound, and exhibit lists accept
+`?profile_id=<profile_id>`. For artworks this matches the author's profile;
+for the other resources it matches the owner's profile, not membership in
+that profile's exhibits. These filters combine with existing exhibit,
+owner, and search filters using AND, and pagination links preserve them.
+Unknown profile IDs return empty results; non-integer or empty `profile_id`
+values return HTTP 422. Email, passwords, login history, and account
+permissions are not exposed.
+
+The profile list accepts `?user=<user_id>`; invalid integer values return HTTP
+422. Sounds include
+`artworks_count`, `objects_count`, and `exhibits_count`. Content is publicly
 readable and cannot be modified through these endpoints.
 
-V2 returns JSON by default and supports `?format=modal` on detail endpoints
-for the site's HTML fragments. It does not provide DRF's `?format=api`
+Exhibits retain the v1 `name`, `slug`, and `created` fields and additionally
+expose `exhibit_type` (`AR` or `MR`). The `artworks`, `augmenteds`, and `sounds`
+fields each contain a **single collection URL**, not an array of individual
+resource URLs. Both list and detail responses also include `artworks_count`,
+`augmenteds_count`, and `sounds_count`, counting distinct direct members.
+These counts are `0` for empty collections, so clients can skip their requests:
+
+```json
+{
+  "artworks": "https://jandig.app/api/v2/artworks/?exhibit_id=2",
+  "artworks_count": 10,
+  "augmenteds": "https://jandig.app/api/v2/objects/?exhibit_id=2",
+  "augmenteds_count": 10,
+  "sounds": "https://jandig.app/api/v2/sounds/?exhibit_id=2",
+  "sounds_count": 0
+}
+```
+
+Follow each link to retrieve full resource records in the usual
+`count`/`next`/`previous`/`results` pagination envelope (20 records per page by
+default). Thus, 10 members of each type require three collection requests,
+not 30 individual requests. For larger collections, follow `next` or request a
+larger `limit`. Pagination links preserve `exhibit_id`.
+
+The artwork, object, and sound lists accept optional `?exhibit_id=<id>` filters.
+Each collection contains only its direct exhibit members, ordered by ID;
+objects and sounds referenced by artworks are not automatically included.
+Empty or nonexistent exhibits return an empty paginated result with
+`count: 0` and `results: []`. Invalid or empty `exhibit_id` values return HTTP
+422. Omitting the filter retains the unfiltered list behavior. V1 is unchanged.
+
+The exhibit list is ordered newest ID first and supports `?owner=<profile_id>`
+and `?search=<name substring>` together or separately. Search is
+case-insensitive and matches the name only. Non-integer or empty `owner`
+values return HTTP 422 (unlike v1's empty result). Pagination links preserve
+these filters.
+
+V2 returns JSON by default and supports `?format=modal` on marker, object,
+artwork, and sound detail endpoints for the site's HTML fragments. It does
+not provide DRF's `?format=api`
 browsable renderer; interactive OpenAPI documentation is available at
 `/api/v2/docs`.
 
