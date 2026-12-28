@@ -1,4 +1,4 @@
-"""Local development server: `uv run jandig-dev [extra granian options]`.
+"""Local development server: `uv run jandig [extra granian options]`.
 
 Builds the MkDocs help site and runs Granian with auto-reload. Granian only
 serves the built docs at /docs; it does not serve /static.

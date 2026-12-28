@@ -1,5 +1,3 @@
-import os
-
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -48,7 +46,7 @@ urlpatterns = [
     path("", include("core.urls")),
 ]
 
-if not settings.USE_GRANIAN:
+if settings.STORAGE_BACKEND == "local":
     urlpatterns += staticfiles_urlpatterns()
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
@@ -56,6 +54,3 @@ if settings.TOOLBAR_ENABLED:
     import debug_toolbar
 
     urlpatterns += [path("__debug__/", include(debug_toolbar.urls))]
-
-if os.getenv("USE_GRANIAN", "true").lower() in ("false", "0"):
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

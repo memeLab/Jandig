@@ -6,6 +6,7 @@ from socket import gethostbyname, gethostname
 
 import environ
 import sentry_sdk
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 from django_prose_editor.config import html_tags
 from sentry_sdk.integrations.django import DjangoIntegration
@@ -320,24 +321,27 @@ AWS_DEFAULT_ACL = os.getenv("AWS_DEFAULT_ACL", None)
 AWS_STATIC_LOCATION = os.getenv("AWS_STATIC_LOCATION", "static")
 AWS_MEDIA_LOCATION = os.getenv("AWS_MEDIA_LOCATION", "media")
 
-USE_GRANIAN = os.getenv("USE_GRANIAN", "true").lower() in ("true", "1")
+# Where static and media files live:
+#   local -> on disk, served by Django under /static and /media (uv run jandig)
+#   minio -> MinIO bucket at localhost:9000 (docker compose)
+#   s3    -> AWS S3 behind the CDN (production)
+STORAGE_BACKEND = env("STORAGE_BACKEND", default="s3").lower()
+if STORAGE_BACKEND not in ("local", "minio", "s3"):
+    raise ImproperlyConfigured(
+        f"STORAGE_BACKEND must be local, minio or s3, got {STORAGE_BACKEND!r}"
+    )
 
-if not USE_GRANIAN:
-    USE_MINIO = False
+if STORAGE_BACKEND == "local":
     STATIC_URL = "/static/"
     MEDIA_URL = "/media/"
     STATIC_ROOT = os.path.join(ROOT_DIR, "static")
     MEDIA_ROOT = os.path.join(ROOT_DIR, "media")
-else:
-    USE_MINIO = env("USE_MINIO", False)
-
-if USE_MINIO:
+elif STORAGE_BACKEND == "minio":
     AWS_S3_ENDPOINT_URL = os.getenv("MINIO_S3_ENDPOINT_URL", "http://storage:9000")
     AWS_S3_CUSTOM_DOMAIN = f"localhost:9000/{AWS_STORAGE_BUCKET_NAME}"
     AWS_S3_USE_SSL = False
     AWS_S3_SECURE_URLS = False
     AWS_S3_URL_PROTOCOL = "http:"
-
 else:
     AWS_S3_CUSTOM_DOMAIN = os.getenv("AWS_STATIC_URL", "cdn.jandig.app")
     AWS_S3_URL_PROTOCOL = "https:"
@@ -357,7 +361,7 @@ STATICFILES_FINDERS = [
 
 AWS_PUBLIC_MEDIA_LOCATION = "media/public"
 
-if USE_GRANIAN:
+if STORAGE_BACKEND != "local":
     STORAGES = {
         "default": {
             "BACKEND": "config.storage_backends.PublicMediaStorage",
