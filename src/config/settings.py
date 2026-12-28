@@ -254,9 +254,6 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
-# MkDocs help site (built from docs/mkdocs.yml into build/)
-DOCS_ROOT = os.path.join(str(ROOT_DIR), "build")
-
 
 DEFAULT_FROM_EMAIL = env("SMTP_SENDER_MAIL", default="jandig@memelab.com.br")
 # Django 6.1 replaced the EMAIL_* settings with MAILERS; defining both is an

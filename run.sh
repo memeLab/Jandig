@@ -13,7 +13,8 @@ python src/manage.py compilemessages --ignore .venv --ignore cache
 if [ "$USE_GRANIAN" = "true" ]; then
   echo "Running Granian Server"
   cd src || exit 1
-  exec granian --interface asginl config.asgi:app --host 0.0.0.0 --port 8000 --workers 1 --reload
+  exec granian --interface asginl config.asgi:app --host 0.0.0.0 --port 8000 --workers 1 \
+    --static-path-route /docs --static-path-mount /jandig/build --static-path-dir-to-file index.html
 else
   echo "Running Django development server"
   exec python src/manage.py runserver 0.0.0.0:8000

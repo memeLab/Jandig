@@ -11,7 +11,7 @@
         {
             "label": "Start Jandig Django Server using UV without docker",
             "type": "shell",
-            "command": "DJANGO_READ_DOT_ENV_FILE=True uv run python src/manage.py runserver"
+            "command": "uv run jandig-dev"
         }
     ]
 }

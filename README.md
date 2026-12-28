@@ -81,11 +81,13 @@ If you get any error saying ``permission denied`` try run the command with sudo 
 sudo docker compose up --watch
 ```
 
-Jandig server will run at localhost. To test modifications you just need to run a web browser and access [http://localhost/](http://localhost/). If you don't want to use docker or needs to update CSS files which are quite messy with Gunicorn + MinIO, you can use UV directly to run Django's development server.
+Jandig server will run at localhost. To test modifications you just need to run a web browser and access [http://localhost/](http://localhost/). If you don't want to use docker or needs to update CSS files which are quite messy with Gunicorn + MinIO, you can use UV directly to run the development server (Granian with auto-reload). It also builds the help docs and serves them at [http://localhost:8000/docs/](http://localhost:8000/docs/).
 
 ```bash
-DJANGO_READ_DOT_ENV_FILE=True uv run python src/manage.py runserver
+uv run jandig-dev
 ```
+
+Extra Granian options are passed through, e.g. `uv run jandig-dev --host 0.0.0.0 --port 8001`.
 
 If you want to test on a mobile device, you will need a https connection for AR detection, so we recommend [ngrok](https://www.npmjs.com/package/ngrok) to generate an https link for you.
 

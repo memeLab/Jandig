@@ -12,8 +12,8 @@ repo_url: https://github.com/memeLab/Jandig
 repo_name: GitHub
 edit_uri: edit/develop/docs/
 
-# Keep flat *.html output (index.html per language root only) so the existing
-# Django `serve()` view + DOCS_ROOT setting keep working without changes.
+# Keep flat *.html output (index.html per language root only); Granian serves
+# build/ at /docs as plain static files.
 use_directory_urls: false
 
 theme:

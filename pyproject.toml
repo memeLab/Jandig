@@ -35,6 +35,19 @@ dependencies = [
   "django-ninja>=1.8.0",
 ]
 
+[project.scripts]
+jandig = "config.devserver:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# Installing the project (editable) puts src/ on the path, so every Django app
+# is importable and the jandig-dev script is available through `uv run`.
+[tool.hatch.build.targets.wheel]
+packages = ["src/config"]
+dev-mode-dirs = ["src"]
+
 [dependency-groups]
 dev = [
   "dj-inmemorystorage~=2.1",
