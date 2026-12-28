@@ -1,11 +1,17 @@
+from django.db.models import Count
 from django.template import engines
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import override
 
 from core.models import (
+    Exhibit,
     ExhibitTypes,
+    Marker,
     Object,
     ObjectExtensions,
+    Sound,
 )
 from core.tests.factory import (
     ArtworkFactory,
@@ -31,6 +37,81 @@ def assert_delete_form(html, content_type, pk):
     assert f'name="content_type" value="{content_type}"' in html
     assert f'name="id" value="{pk}"' in html
     assert reverse("delete-content") + "?" not in html
+
+
+class TestUsedInHtml(TestCase):
+    def test_used_content_links_and_translations(self):
+        sound = SoundFactory()
+        artwork = ArtworkFactory(sound=sound, augmented__sound=sound)
+        for index in range(2):
+            exhibit = Exhibit.objects.create(
+                owner=artwork.author,
+                name=f"Usage exhibit {index}",
+                slug=f"usage-exhibit-{index}",
+            )
+            exhibit.artworks.add(artwork)
+        exhibit.sounds.add(sound)
+        contents = (
+            Marker.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=artwork.marker_id),
+            Object.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=artwork.augmented_id),
+            Sound.objects.get(pk=sound.pk),
+            artwork,
+        )
+        for language in ("en", "pt-br", "es"):
+            with override(language):
+                media_text = (
+                    f"{_('Used in')} 1 {_('artworks')} {_('and in ')} 2 {_('exhibits')}"
+                )
+                sound_text = f"{_('Used in')} 1 {_('artworks')} 1 {_('objects')} 1 {_('exhibits')}"
+                artwork_text = f"{_('Used in')} 2 {_('Exhibits')}"
+                for content, text in zip(
+                    contents,
+                    (media_text, media_text, sound_text, artwork_text),
+                    strict=True,
+                ):
+                    with self.subTest(
+                        language=language, content=content.content_type()
+                    ):
+                        href = reverse(
+                            "related-content",
+                            query={"id": content.pk, "type": content.content_type()},
+                        )
+                        html = content.used_in_html_string()
+                        self.assertHTMLEqual(html, f'<a href="{href}">{text}</a>')
+                        self.assertIn("&amp;type=", html)
+
+    def test_unused_content_is_plain_text(self):
+        marker = MarkerFactory()
+        obj = ObjectFactory()
+        contents = (
+            Marker.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=marker.pk),
+            Object.objects.annotate(
+                exhibits_count=Count("artworks__exhibits", distinct=True)
+            ).get(pk=obj.pk),
+            SoundFactory(),
+            ArtworkFactory(),
+        )
+        with override("en"):
+            for content, text in zip(
+                contents,
+                (
+                    "Used in 0 artworks and in 0 exhibits",
+                    "Used in 0 artworks and in 0 exhibits",
+                    "Used in 0 artworks 0 objects 0 exhibits",
+                    "Used in 0 Exhibits",
+                ),
+                strict=True,
+            ):
+                with self.subTest(content=content.content_type()):
+                    html = content.used_in_html_string()
+                    self.assertHTMLEqual(html, text)
+                    self.assertNotIn("<a", html)
 
 
 class TestMarkerThumbnailTemplates(TestCase):
