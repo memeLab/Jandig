@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Place executables in the virtual environment at the front of the path
 ENV PATH="/.venv/bin:$PATH"
 
-# Create folders for running Jandig without Gunicorn or MinIO
+# Create folders for running Jandig without Gunicorn or RustFS
 RUN mkdir -p /jandig/static /jandig/build
 
 WORKDIR /jandig
@@ -57,13 +57,9 @@ CMD [ "/jandig/run.sh" ]
 
 
 FROM base AS local_dev
-ENV PATH="$PATH:/jandig/minio-binaries/"
-
-# Install MinIO client
-COPY --from=minio/mc:RELEASE.2025-04-16T18-13-26Z /usr/bin/mc /jandig/minio-binaries/mc
 
 COPY ./collection/ /jandig/collection/
-COPY ./etc/create_buckets.sh /jandig/create_buckets.sh
+COPY ./etc/create_buckets.py /jandig/etc/create_buckets.py
 
 WORKDIR /
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -79,4 +75,4 @@ USER jandig
 
 WORKDIR /jandig
 
-CMD ["/bin/bash", "-c", "/jandig/etc/create_buckets.sh && exec /jandig/run.sh"]
+CMD ["/bin/bash", "-c", "python /jandig/etc/create_buckets.py && exec /jandig/run.sh"]

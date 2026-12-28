@@ -73,7 +73,7 @@ class Sound(ContentMixin, models.Model):
     owner = models.ForeignKey(
         Profile, on_delete=models.DO_NOTHING, related_name="sounds"
     )
-    # Save the file size of the sound, so we avoid making requests to S3 / MinIO to check for it.
+    # Save the file size of the sound, so we avoid making requests to S3 / RustFS to check for it.
     file_size = models.IntegerField(default=0)
     file_name_original = models.CharField(max_length=255)
     file_extension = models.CharField(
@@ -142,7 +142,7 @@ class Marker(ContentMixin, models.Model):
     author = models.CharField(max_length=60, blank=False)
     title = models.CharField(max_length=60, default="")
 
-    # Save the file size of the Marker, so we avoid making requests to S3 / MinIO to check for it.
+    # Save the file size of the Marker, so we avoid making requests to S3 / RustFS to check for it.
     file_size = models.IntegerField(default=0, blank=True, null=True)
     in_use = models.BooleanField(default=False)
     is_used_by_other_user = models.BooleanField(default=False)
@@ -235,7 +235,7 @@ class Object(ContentMixin, models.Model):
     source = models.FileField(upload_to=object_source_path)
     author = models.CharField(max_length=60, blank=False)
     title = models.CharField(max_length=60, default="")
-    # Save the file size of the object, so we avoid making requests to S3 / MinIO to check for it.
+    # Save the file size of the object, so we avoid making requests to S3 / RustFS to check for it.
     file_size = models.IntegerField(default=0)
     file_name_original = models.CharField(max_length=255)
     file_extension = models.CharField(

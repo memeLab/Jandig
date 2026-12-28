@@ -39,8 +39,8 @@ If you are receiving the following error using Windows and Docker, that means yo
 ![env-file](./images/installation-guide-createFile.png)
 
 
-### ERROR - Minio
-If you encounter a screen as the image below, or some error message related to Minio, check `STORAGE_BACKEND` in your env file. Use `STORAGE_BACKEND=minio` only when the MinIO container is running (docker compose); without Docker, use `STORAGE_BACKEND=local`.
+### ERROR - RustFS
+If you encounter a screen as the image below, or some error message related to RustFS (the local S3 storage), check `STORAGE_BACKEND` in your env file. Use `STORAGE_BACKEND=rustfs` only when the RustFS container is running (docker compose); without Docker, use `STORAGE_BACKEND=local`.
 
 ![env-file](./images/installation-guide-minio.png)
 

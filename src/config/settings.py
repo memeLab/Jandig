@@ -323,12 +323,12 @@ AWS_MEDIA_LOCATION = os.getenv("AWS_MEDIA_LOCATION", "media")
 
 # Where static and media files live:
 #   local -> on disk, served by Django under /static and /media (uv run jandig)
-#   minio -> MinIO bucket at localhost:9000 (docker compose)
-#   s3    -> AWS S3 behind the CDN (production)
+#   rustfs -> RustFS bucket at localhost:9000 (docker compose)
+#   s3     -> AWS S3 behind the CDN (production)
 STORAGE_BACKEND = env("STORAGE_BACKEND", default="s3").lower()
-if STORAGE_BACKEND not in ("local", "minio", "s3"):
+if STORAGE_BACKEND not in ("local", "rustfs", "s3"):
     raise ImproperlyConfigured(
-        f"STORAGE_BACKEND must be local, minio or s3, got {STORAGE_BACKEND!r}"
+        f"STORAGE_BACKEND must be local, rustfs or s3, got {STORAGE_BACKEND!r}"
     )
 
 if STORAGE_BACKEND == "local":
@@ -336,8 +336,8 @@ if STORAGE_BACKEND == "local":
     MEDIA_URL = "/media/"
     STATIC_ROOT = os.path.join(ROOT_DIR, "static")
     MEDIA_ROOT = os.path.join(ROOT_DIR, "media")
-elif STORAGE_BACKEND == "minio":
-    AWS_S3_ENDPOINT_URL = os.getenv("MINIO_S3_ENDPOINT_URL", "http://storage:9000")
+elif STORAGE_BACKEND == "rustfs":
+    AWS_S3_ENDPOINT_URL = os.getenv("RUSTFS_S3_ENDPOINT_URL", "http://storage:9000")
     AWS_S3_CUSTOM_DOMAIN = f"localhost:9000/{AWS_STORAGE_BUCKET_NAME}"
     AWS_S3_USE_SSL = False
     AWS_S3_SECURE_URLS = False
