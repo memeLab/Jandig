@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from core.models import Artwork, Exhibit, Marker, Object, Sound
+from core.models import Artwork, Exhibit, ExhibitTypes, Marker, Object, Sound
 from users.models import User
 
 
@@ -19,6 +19,7 @@ class TestContentApiV2(TestCase):
                         "artworks": f"{scheme}://testserver/api/v2/artworks/",
                         "profiles": f"{scheme}://testserver/api/v2/profiles/",
                         "sounds": f"{scheme}://testserver/api/v2/sounds/",
+                        "exhibits": f"{scheme}://testserver/api/v2/exhibits/",
                     },
                 )
                 for url in response.json().values():
@@ -51,10 +52,104 @@ class TestContentApiV2(TestCase):
             )
             for title in ("First", "Second")
         ]
-        exhibit = Exhibit.objects.create(
+        self.exhibit = Exhibit.objects.create(
             owner=self.profile, name="Exhibit", slug="exhibit"
         )
-        exhibit.artworks.set(self.artworks)
+        self.exhibit.artworks.set(self.artworks)
+
+    def test_exhibit_relationships_are_links_and_other_fields_match_v1(self):
+        self.exhibit.augmenteds.add(self.obj)
+        self.exhibit.sounds.add(self.sound)
+        for secure, exhibit_type in ((False, ExhibitTypes.AR), (True, ExhibitTypes.MR)):
+            with self.subTest(secure=secure, exhibit_type=exhibit_type):
+                self.exhibit.exhibit_type = exhibit_type
+                self.exhibit.save()
+                response = self.client.get(
+                    f"/api/v2/exhibits/{self.exhibit.pk}/", secure=secure
+                )
+                self.assertEqual(response.status_code, 200)
+                expected = self.client.get(
+                    f"/api/v1/exhibits/{self.exhibit.pk}/"
+                ).json()
+                scheme = "https" if secure else "http"
+                expected["owner"] = (
+                    f"{scheme}://testserver/api/v2/profiles/{self.profile.pk}/"
+                )
+                expected["exhibit_type"] = exhibit_type
+                for field, endpoint in (
+                    ("artworks", "artworks"),
+                    ("augmenteds", "objects"),
+                    ("sounds", "sounds"),
+                ):
+                    expected[field] = [
+                        f"{scheme}://testserver/api/v2/{endpoint}/{item['id']}/"
+                        for item in expected[field]
+                    ]
+                    for link in expected[field]:
+                        self.assertEqual(self.client.get(link).status_code, 200)
+                self.assertEqual(response.json(), expected)
+
+    def test_exhibit_relationships_only_include_direct_members(self):
+        response = self.client.get(f"/api/v2/exhibits/{self.exhibit.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["artworks"]), 2)
+        self.assertEqual(response.json()["augmenteds"], [])
+        self.assertEqual(response.json()["sounds"], [])
+        self.exhibit.artworks.clear()
+        response = self.client.get(f"/api/v2/exhibits/{self.exhibit.pk}/")
+        self.assertEqual(response.json()["artworks"], [])
+        self.assertEqual(response.json()["augmenteds"], [])
+        self.assertEqual(response.json()["sounds"], [])
+
+    def test_exhibit_filters_and_ordering(self):
+        other = User.objects.create_user(username="other").profile
+        matching = Exhibit.objects.create(
+            owner=other, name="EXHIBIT Other", slug="other"
+        )
+        newest = Exhibit.objects.create(
+            owner=self.profile, name="Unrelated", slug="exhibit-hidden"
+        )
+        response = self.client.get("/api/v2/exhibits/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.json()["results"]],
+            [newest.pk, matching.pk, self.exhibit.pk],
+        )
+        response = self.client.get(
+            "/api/v2/exhibits/", {"owner": self.profile.pk, "search": "exhibit"}
+        )
+        self.assertEqual(
+            [item["id"] for item in response.json()["results"]], [self.exhibit.pk]
+        )
+        response = self.client.get(
+            "/api/v2/exhibits/", {"search": "EXHIBIT", "limit": 1}
+        )
+        self.assertEqual(response.json()["count"], 2)
+        self.assertEqual(response.json()["results"][0]["id"], matching.pk)
+        next_page = self.client.get(response.json()["next"])
+        self.assertEqual(next_page.json()["count"], 2)
+        self.assertEqual(next_page.json()["results"][0]["id"], self.exhibit.pk)
+        for owner in ("invalid", ""):
+            with self.subTest(owner=owner):
+                self.assertEqual(
+                    self.client.get("/api/v2/exhibits/", {"owner": owner}).status_code,
+                    422,
+                )
+        response = self.client.get("/api/v2/exhibits/", {"owner": 99999})
+        self.assertEqual(response.json()["results"], [])
+
+    def test_exhibit_list_prefetches_relationships(self):
+        for index in range(3):
+            exhibit = Exhibit.objects.create(
+                owner=self.profile, name=f"Extra {index}", slug=f"extra-{index}"
+            )
+            exhibit.artworks.set(self.artworks)
+            exhibit.augmenteds.add(self.obj)
+            exhibit.sounds.add(self.sound)
+        with self.assertNumQueries(5):
+            response = self.client.get("/api/v2/exhibits/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 4)
 
     def test_artwork_relationships_are_flat_and_other_fields_match_v1(self):
         artwork = self.artworks[0]
@@ -186,7 +281,15 @@ class TestContentApiV2(TestCase):
         Object.objects.create(owner=self.profile, source="objects/second.png")
         User.objects.create_user(username="second")
         Sound.objects.create(owner=self.profile, file="sounds/second.mp3")
-        for endpoint in ("markers", "objects", "artworks", "profiles", "sounds"):
+        Exhibit.objects.create(owner=self.profile, name="Second", slug="second")
+        for endpoint in (
+            "markers",
+            "objects",
+            "artworks",
+            "profiles",
+            "sounds",
+            "exhibits",
+        ):
             with self.subTest(endpoint=endpoint):
                 url = f"/api/v2/{endpoint}/"
                 response = self.client.get(url, {"limit": 1})
@@ -225,7 +328,14 @@ class TestContentApiV2(TestCase):
         )
 
     def test_missing_items_and_writes(self):
-        for endpoint in ("markers", "objects", "artworks", "profiles", "sounds"):
+        for endpoint in (
+            "markers",
+            "objects",
+            "artworks",
+            "profiles",
+            "sounds",
+            "exhibits",
+        ):
             with self.subTest(endpoint=endpoint):
                 self.assertEqual(
                     self.client.get(f"/api/v2/{endpoint}/99999/").status_code, 404
@@ -235,10 +345,12 @@ class TestContentApiV2(TestCase):
                 )
         for method in ("post", "put", "patch", "delete"):
             with self.subTest(method=method):
-                response = getattr(self.client, method)(
-                    f"/api/v2/artworks/{self.artworks[0].pk}/"
-                )
-                self.assertEqual(response.status_code, 405)
+                for endpoint, pk in (
+                    ("artworks", self.artworks[0].pk),
+                    ("exhibits", self.exhibit.pk),
+                ):
+                    response = getattr(self.client, method)(f"/api/v2/{endpoint}/{pk}/")
+                    self.assertEqual(response.status_code, 405)
 
     def test_modal_details_and_openapi(self):
         for endpoint, instance in (
@@ -275,3 +387,5 @@ class TestContentApiV2(TestCase):
         self.assertIn("/api/v2/profiles/{profile_id}/", schema.json()["paths"])
         self.assertIn("/api/v2/sounds/", schema.json()["paths"])
         self.assertIn("/api/v2/sounds/{sound_id}/", schema.json()["paths"])
+        self.assertIn("/api/v2/exhibits/", schema.json()["paths"])
+        self.assertIn("/api/v2/exhibits/{exhibit_id}/", schema.json()["paths"])

@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -8,7 +8,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
 
 from core import qrcodes
-from core.models import Artwork, Marker, Object, Sound
+from core.models import Artwork, Exhibit, ExhibitTypes, Marker, Object, Sound
 from users.models import Profile
 
 api = NinjaAPI(title="Jandig API", version="2.0", urls_namespace="api-v2")
@@ -22,6 +22,7 @@ def api_root(request: HttpRequest) -> dict[str, str]:
         "artworks": request.build_absolute_uri(reverse("api-v2:list_artworks")),
         "profiles": request.build_absolute_uri(reverse("api-v2:list_profiles")),
         "sounds": request.build_absolute_uri(reverse("api-v2:list_sounds")),
+        "exhibits": request.build_absolute_uri(reverse("api-v2:list_exhibits")),
     }
 
 
@@ -175,6 +176,47 @@ class SoundSchema(Schema):
         return obj.api_exhibits_count
 
 
+class ExhibitSchema(Schema):
+    id: int
+    owner: str
+    name: str
+    slug: str
+    artworks: list[str]
+    augmenteds: list[str]
+    sounds: list[str]
+    created: str = Field(json_schema_extra={"format": "date-time"})
+    exhibit_type: ExhibitTypes
+
+    @staticmethod
+    def resolve_owner(obj, context):
+        return relationship_url("get_profile", obj.owner_id, context)
+
+    @staticmethod
+    def resolve_artworks(obj, context):
+        return [
+            relationship_url("get_artwork", artwork.pk, context)
+            for artwork in obj.artworks.all()
+        ]
+
+    @staticmethod
+    def resolve_augmenteds(obj, context):
+        return [
+            relationship_url("get_object", augmented.pk, context)
+            for augmented in obj.augmenteds.all()
+        ]
+
+    @staticmethod
+    def resolve_sounds(obj, context):
+        return [
+            relationship_url("get_sound", sound.pk, context)
+            for sound in obj.sounds.all()
+        ]
+
+    @staticmethod
+    def resolve_created(obj):
+        return DateTimeField().to_representation(obj.created)
+
+
 class MarkerPage(Schema):
     count: int
     next: str | None
@@ -208,6 +250,21 @@ class SoundPage(Schema):
     next: str | None
     previous: str | None
     results: list[SoundSchema]
+
+
+class ExhibitPage(Schema):
+    count: int
+    next: str | None
+    previous: str | None
+    results: list[ExhibitSchema]
+
+
+def exhibit_queryset():
+    return Exhibit.objects.prefetch_related(
+        Prefetch("artworks", queryset=Artwork.objects.only("id").order_by("id")),
+        Prefetch("augmenteds", queryset=Object.objects.only("id").order_by("id")),
+        Prefetch("sounds", queryset=Sound.objects.only("id").order_by("id")),
+    ).order_by("-id")
 
 
 def sound_queryset():
@@ -353,3 +410,27 @@ def get_sound(request, sound_id: int, format: str = "json"):
             {"sound": sound, "go_back_url": request.GET.get("go_back_url")},
         )
     return sound
+
+
+@api.get("/exhibits/", response=ExhibitPage, tags=["exhibits"])
+def list_exhibits(
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    owner: int | None = None,
+    search: str | None = None,
+):
+    check_format(format)
+    queryset = exhibit_queryset()
+    if owner is not None:
+        queryset = queryset.filter(owner_id=owner)
+    if search:
+        queryset = queryset.filter(name__icontains=search)
+    return paginate(request, queryset)
+
+
+@api.get("/exhibits/{exhibit_id}/", response=ExhibitSchema, tags=["exhibits"])
+def get_exhibit(request, exhibit_id: int, format: str = "json"):
+    check_format(format)
+    return get_object_or_404(exhibit_queryset(), pk=exhibit_id)
