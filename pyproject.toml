@@ -55,11 +55,9 @@ dev = [
   "djlint>=1.36.4",
   "factory-boy~=3.3",
   "numpy>=2.3.1",
-  "playwright~=1.49",
   "pyopenssl>=26.3.0",
   "pytest-cov>=6.1.1",
   "pytest-django~=4.9",
-  "pytest-playwright~=0.4",
   "pytest-xdist~=3.6",
   "pytest~=9.0",
   "ruff>=0.11.4",
@@ -70,13 +68,13 @@ dev = [
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.test_settings"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
-testpaths = ["src/core", "src/users", "src/blog", "src/ui_tests"]
+testpaths = ["src/core", "src/users", "src/blog"]
 pythonpath = "src"
 addopts="-n4"
 
 [tool.coverage.run]
 relative_files=true
-omit=["manage.py","asgi.py","wsgi.py","src/core/migrations/*.py", "src/users/migrations/*.py","src/blog/migrations/*.py", "src/ui_tests/*", "admin.py"]
+omit=["manage.py","asgi.py","wsgi.py","src/core/migrations/*.py", "src/users/migrations/*.py","src/blog/migrations/*.py", "admin.py"]
 
 [tool.ruff]
 exclude = [

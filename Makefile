@@ -1,6 +1,6 @@
 RUNNING_CONTAINER := $(shell docker compose ps --services --filter "status=running" | grep django )
 
-.PHONY: test test-ui test-all lint check migrations migrate collectstatic gen translate_es translate_pt docs
+.PHONY: test test-all lint check migrations migrate collectstatic translate_es translate_pt docs
 
 test:
 	@if [ -n "${RUNNING_CONTAINER}" ]; then \
@@ -8,10 +8,6 @@ test:
 	else \
 		docker compose run --rm django pytest src/core src/users src/blog;\
 	fi
-
-test-ui:
-	docker compose up -d
-	docker compose exec django pytest src/ui_tests
 
 test-all:
 	docker compose up -d
@@ -37,9 +33,6 @@ migrate:
 collectstatic:
 	docker compose up -d
 	docker compose exec django python src/manage.py collectstatic --noinput
-
-gen:
-	uv run playwright codegen -b chromium --target python-pytest localhost:8000
 
 docs:
 	uv run mkdocs build -f docs/mkdocs.yml --strict
