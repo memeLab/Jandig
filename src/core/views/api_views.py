@@ -2,7 +2,7 @@ import base64
 from io import BytesIO
 
 from django.http import HttpResponse
-from fast_html import img, render
+from django.utils.html import format_html
 from PIL import Image, UnidentifiedImageError
 from pymarker import (
     generate_marker_from_image,
@@ -118,11 +118,7 @@ class MarkerGeneratorAPIView(APIView):
             transformed_image = f"data:image/png;base64,{base64_encoded_result_str}"
 
             return HttpResponse(
-                render(
-                    img(
-                        src=transformed_image,
-                    )
-                ),
+                format_html('<img src="{}">', transformed_image),
                 status=status.HTTP_200_OK,
             )
         except (OSError, ValueError) as e:
