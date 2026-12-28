@@ -1,4 +1,5 @@
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -33,8 +34,8 @@ def relationship_url(view_name, object_id, context):
     return context["request"].build_absolute_uri(path)
 
 
-def exhibit_collection_url(view_name, exhibit_id, context):
-    path = reverse(f"api-v2:{view_name}", query={"exhibit_id": exhibit_id})
+def collection_url(view_name, context, **filters):
+    path = reverse(f"api-v2:{view_name}", query=filters)
     return context["request"].build_absolute_uri(path)
 
 
@@ -147,6 +148,48 @@ class ProfileSchema(Schema):
     id: int
     username: str = Field(validation_alias="user.username")
     user_id: int
+    bio: str
+    country: str
+    country_name: str = Field(validation_alias="get_country_display")
+    personal_site: str
+    public_profile_url: str | None
+    artworks_count: int = Field(validation_alias="api_artworks_count")
+    markers_count: int = Field(validation_alias="api_markers_count")
+    objects_count: int = Field(validation_alias="api_objects_count")
+    sounds_count: int = Field(validation_alias="api_sounds_count")
+    exhibits_count: int = Field(validation_alias="api_exhibits_count")
+    artworks: str
+    markers: str
+    objects: str
+    sounds: str
+    exhibits: str
+
+    @staticmethod
+    def resolve_public_profile_url(obj, context):
+        if not obj.user.username:
+            return None
+        path = reverse("public-profile", kwargs={"username": obj.user.username})
+        return context["request"].build_absolute_uri(path)
+
+    @staticmethod
+    def resolve_artworks(obj, context):
+        return collection_url("list_artworks", context, profile_id=obj.pk)
+
+    @staticmethod
+    def resolve_markers(obj, context):
+        return collection_url("list_markers", context, profile_id=obj.pk)
+
+    @staticmethod
+    def resolve_objects(obj, context):
+        return collection_url("list_objects", context, profile_id=obj.pk)
+
+    @staticmethod
+    def resolve_sounds(obj, context):
+        return collection_url("list_sounds", context, profile_id=obj.pk)
+
+    @staticmethod
+    def resolve_exhibits(obj, context):
+        return collection_url("list_exhibits", context, profile_id=obj.pk)
 
 
 class SoundSchema(Schema):
@@ -201,15 +244,15 @@ class ExhibitSchema(Schema):
 
     @staticmethod
     def resolve_artworks(obj, context):
-        return exhibit_collection_url("list_artworks", obj.pk, context)
+        return collection_url("list_artworks", context, exhibit_id=obj.pk)
 
     @staticmethod
     def resolve_augmenteds(obj, context):
-        return exhibit_collection_url("list_objects", obj.pk, context)
+        return collection_url("list_objects", context, exhibit_id=obj.pk)
 
     @staticmethod
     def resolve_sounds(obj, context):
-        return exhibit_collection_url("list_sounds", obj.pk, context)
+        return collection_url("list_sounds", context, exhibit_id=obj.pk)
 
     @staticmethod
     def resolve_artworks_count(obj):
@@ -270,6 +313,31 @@ class ExhibitPage(Schema):
     results: list[ExhibitSchema]
 
 
+def profile_content_count(model, owner_field):
+    counts = (
+        model.objects.filter(**{owner_field: OuterRef("pk")})
+        .order_by()
+        .values(owner_field)
+        .annotate(total=Count("pk"))
+        .values("total")
+    )
+    return Coalesce(Subquery(counts), 0)
+
+
+def profile_queryset():
+    return (
+        Profile.objects.select_related("user")
+        .annotate(
+            api_artworks_count=profile_content_count(Artwork, "author_id"),
+            api_markers_count=profile_content_count(Marker, "owner_id"),
+            api_objects_count=profile_content_count(Object, "owner_id"),
+            api_sounds_count=profile_content_count(Sound, "owner_id"),
+            api_exhibits_count=profile_content_count(Exhibit, "owner_id"),
+        )
+        .order_by("id")
+    )
+
+
 def exhibit_queryset():
     return Exhibit.objects.annotate(
         api_artworks_count=Count("artworks", distinct=True),
@@ -317,10 +385,17 @@ def check_format(format, *, detail=False):
 
 @api.get("/markers/", response=MarkerPage, tags=["markers"])
 def list_markers(
-    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    profile_id: int | None = None,
 ):
     check_format(format)
-    return paginate(request, content_queryset(Marker))
+    queryset = content_queryset(Marker)
+    if profile_id is not None:
+        queryset = queryset.filter(owner_id=profile_id)
+    return paginate(request, queryset)
 
 
 @api.get("/markers/{marker_id}/", response=MarkerSchema, tags=["markers"])
@@ -343,11 +418,14 @@ def list_objects(
     offset: str | None = None,
     format: str = "json",
     exhibit_id: int | None = None,
+    profile_id: int | None = None,
 ):
     check_format(format)
     queryset = content_queryset(Object)
     if exhibit_id is not None:
         queryset = queryset.filter(exhibits__id=exhibit_id)
+    if profile_id is not None:
+        queryset = queryset.filter(owner_id=profile_id)
     return paginate(request, queryset)
 
 
@@ -371,11 +449,14 @@ def list_artworks(
     offset: str | None = None,
     format: str = "json",
     exhibit_id: int | None = None,
+    profile_id: int | None = None,
 ):
     check_format(format)
     queryset = artwork_queryset()
     if exhibit_id is not None:
         queryset = queryset.filter(exhibits__id=exhibit_id)
+    if profile_id is not None:
+        queryset = queryset.filter(author_id=profile_id)
     return paginate(request, queryset)
 
 
@@ -404,7 +485,7 @@ def list_profiles(
     user: int | None = None,
 ):
     check_format(format)
-    queryset = Profile.objects.select_related("user").order_by("id")
+    queryset = profile_queryset()
     if user is not None:
         queryset = queryset.filter(user_id=user)
     return paginate(request, queryset)
@@ -413,7 +494,7 @@ def list_profiles(
 @api.get("/profiles/{profile_id}/", response=ProfileSchema, tags=["profiles"])
 def get_profile(request, profile_id: int, format: str = "json"):
     check_format(format)
-    return get_object_or_404(Profile.objects.select_related("user"), pk=profile_id)
+    return get_object_or_404(profile_queryset(), pk=profile_id)
 
 
 @api.get("/sounds/", response=SoundPage, tags=["sounds"])
@@ -423,11 +504,14 @@ def list_sounds(
     offset: str | None = None,
     format: str = "json",
     exhibit_id: int | None = None,
+    profile_id: int | None = None,
 ):
     check_format(format)
     queryset = sound_queryset()
     if exhibit_id is not None:
         queryset = queryset.filter(exhibits__id=exhibit_id)
+    if profile_id is not None:
+        queryset = queryset.filter(owner_id=profile_id)
     return paginate(request, queryset)
 
 
@@ -452,11 +536,14 @@ def list_exhibits(
     format: str = "json",
     owner: int | None = None,
     search: str | None = None,
+    profile_id: int | None = None,
 ):
     check_format(format)
     queryset = exhibit_queryset()
     if owner is not None:
         queryset = queryset.filter(owner_id=owner)
+    if profile_id is not None:
+        queryset = queryset.filter(owner_id=profile_id)
     if search:
         queryset = queryset.filter(name__icontains=search)
     return paginate(request, queryset)

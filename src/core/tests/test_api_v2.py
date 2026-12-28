@@ -373,14 +373,13 @@ class TestContentApiV2(TestCase):
                         )
                         self.assertEqual(self.client.get(link).status_code, 200)
 
-    def test_profile_matches_v1_and_can_be_filtered_by_user(self):
+    def test_profile_retains_v1_fields_and_can_be_filtered_by_user(self):
         other = User.objects.create_user(username="another").profile
         response = self.client.get(f"/api/v2/profiles/{self.profile.pk}/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.json(),
-            self.client.get(f"/api/v1/profiles/{self.profile.pk}/").json(),
-        )
+        legacy = self.client.get(f"/api/v1/profiles/{self.profile.pk}/").json()
+        for field, value in legacy.items():
+            self.assertEqual(response.json()[field], value)
         response = self.client.get("/api/v2/profiles/", {"user": other.user_id})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
@@ -389,6 +388,140 @@ class TestContentApiV2(TestCase):
         self.assertEqual(
             self.client.get("/api/v2/profiles/", {"user": "invalid"}).status_code, 422
         )
+
+    def test_profile_details_counts_and_collection_links(self):
+        self.profile.bio = "Artist biography"
+        self.profile.country = "BR"
+        self.profile.personal_site = "https://example.test/"
+        self.profile.save()
+        other = User.objects.create_user(username="other").profile
+        foreign_marker = Marker.objects.create(owner=other, source="markers/other.png")
+        foreign_object = Object.objects.create(owner=other, source="objects/other.png")
+        foreign_sound = Sound.objects.create(owner=other, file="sounds/other.mp3")
+        foreign_artwork = Artwork.objects.create(
+            author=other, marker=self.marker, augmented=self.obj, title="Other artwork"
+        )
+        foreign_exhibit = Exhibit.objects.create(
+            owner=other, name="Other exhibit", slug="other-exhibit"
+        )
+        foreign_exhibit.artworks.set(self.artworks)
+        expected = {
+            self.profile.pk: {
+                "artworks": [artwork.pk for artwork in self.artworks],
+                "markers": [self.marker.pk],
+                "objects": [self.obj.pk],
+                "sounds": [self.sound.pk],
+                "exhibits": [self.exhibit.pk],
+            },
+            other.pk: {
+                "artworks": [foreign_artwork.pk],
+                "markers": [foreign_marker.pk],
+                "objects": [foreign_object.pk],
+                "sounds": [foreign_sound.pk],
+                "exhibits": [foreign_exhibit.pk],
+            },
+        }
+        for secure in (False, True):
+            for profile in (self.profile, other):
+                with self.subTest(secure=secure, profile=profile.pk):
+                    with self.assertNumQueries(1):
+                        response = self.client.get(
+                            f"/api/v2/profiles/{profile.pk}/", secure=secure
+                        )
+                    self.assertEqual(response.status_code, 200)
+                    data = response.json()
+                    self.assertEqual(data["bio"], profile.bio)
+                    self.assertEqual(data["country"], profile.country)
+                    self.assertEqual(
+                        data["country_name"], profile.get_country_display()
+                    )
+                    self.assertEqual(data["personal_site"], profile.personal_site)
+                    scheme = "https" if secure else "http"
+                    self.assertEqual(
+                        data["public_profile_url"],
+                        f"{scheme}://testserver/users/{profile.user.username}/",
+                    )
+                    for field, ids in expected[profile.pk].items():
+                        self.assertEqual(data[f"{field}_count"], len(ids))
+                        self.assertEqual(
+                            data[field],
+                            f"{scheme}://testserver/api/v2/{field}/?profile_id={profile.pk}",
+                        )
+                        page = self.client.get(data[field] + "&limit=1").json()
+                        self.assertEqual(page["count"], len(ids))
+                        found = [item["id"] for item in page["results"]]
+                        if page["next"]:
+                            next_page = self.client.get(page["next"]).json()
+                            self.assertEqual(next_page["count"], len(ids))
+                            found.extend(item["id"] for item in next_page["results"])
+                        self.assertEqual(found, ids)
+
+    def test_empty_profile_fields_and_counts_are_returned_without_extra_queries(self):
+        empty = User.objects.create(username="", email="private@example.test").profile
+        with self.assertNumQueries(2):
+            response = self.client.get("/api/v2/profiles/")
+        self.assertEqual(response.status_code, 200)
+        profiles = {profile["id"]: profile for profile in response.json()["results"]}
+        with self.assertNumQueries(1):
+            response = self.client.get(f"/api/v2/profiles/{empty.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), profiles[empty.pk])
+        for field in ("bio", "country", "country_name", "personal_site"):
+            self.assertEqual(response.json()[field], "")
+        self.assertIsNone(response.json()["public_profile_url"])
+        for field in ("artworks", "markers", "objects", "sounds", "exhibits"):
+            self.assertEqual(response.json()[f"{field}_count"], 0)
+        for field in ("email", "password", "last_login", "is_staff", "is_superuser"):
+            self.assertNotIn(field, response.json())
+
+    def test_profile_filters_validate_ids_and_handle_missing_profiles(self):
+        for endpoint in ("markers", "objects", "artworks", "sounds", "exhibits"):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(
+                    f"/api/v2/{endpoint}/", {"profile_id": 99999}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 0)
+                self.assertEqual(response.json()["results"], [])
+                for profile_id in ("invalid", ""):
+                    self.assertEqual(
+                        self.client.get(
+                            f"/api/v2/{endpoint}/", {"profile_id": profile_id}
+                        ).status_code,
+                        422,
+                    )
+
+    def test_profile_filters_combine_with_existing_exhibit_filters(self):
+        other = User.objects.create_user(username="other").profile
+        foreign_artwork = Artwork.objects.create(
+            author=other, marker=self.marker, augmented=self.obj, title="Foreign"
+        )
+        foreign_object = Object.objects.create(owner=other, source="objects/other.png")
+        foreign_sound = Sound.objects.create(owner=other, file="sounds/other.mp3")
+        self.exhibit.artworks.add(foreign_artwork)
+        self.exhibit.augmenteds.set([self.obj, foreign_object])
+        self.exhibit.sounds.set([self.sound, foreign_sound])
+        for endpoint, ids in (
+            ("artworks", [artwork.pk for artwork in self.artworks]),
+            ("objects", [self.obj.pk]),
+            ("sounds", [self.sound.pk]),
+        ):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(
+                    f"/api/v2/{endpoint}/",
+                    {"profile_id": self.profile.pk, "exhibit_id": self.exhibit.pk},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    [item["id"] for item in response.json()["results"]], ids
+                )
+        for owner, ids in ((self.profile.pk, [self.exhibit.pk]), (other.pk, [])):
+            response = self.client.get(
+                "/api/v2/exhibits/",
+                {"profile_id": self.profile.pk, "owner": owner, "search": "exhibit"},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([item["id"] for item in response.json()["results"]], ids)
 
     def test_sound_fields_and_relationship_counts(self):
         for artwork in self.artworks:
