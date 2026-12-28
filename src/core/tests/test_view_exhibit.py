@@ -69,4 +69,4 @@ class TestExhibit(TestCase):
         response = self.client.get(reverse("exhibit", kwargs={"slug": e1.slug}))
 
         assert response.status_code == 404
-        assert "No artworks found for this exhibit." in str(response.content)
+        assert response.context["exception"] == "No artworks found for this exhibit."

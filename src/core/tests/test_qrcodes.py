@@ -15,7 +15,7 @@ from core.tests.factory import ArtworkFactory, ExhibitFactory
 
 class TestExhibitDetailQrCode(TestCase):
     def setUp(self):
-        self.exhibit = ExhibitFactory(slug="my-exhibit")
+        self.exhibit = ExhibitFactory(slug="my-exhibit", lightweight=True)
 
     def detail(self, host):
         response = self.client.get(
@@ -90,7 +90,7 @@ class TestArtworkModalQrCode(TestCase):
 
 class TestExhibitQrCodeDownload(TestCase):
     def setUp(self):
-        self.exhibit = ExhibitFactory(slug="my-exhibit")
+        self.exhibit = ExhibitFactory(slug="my-exhibit", lightweight=True)
 
     def download(self, file_format, slug="my-exhibit"):
         return self.client.get(

@@ -5,7 +5,7 @@ import random
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from factory import Faker, LazyAttribute, SubFactory, post_generation
+from factory import Faker, LazyAttribute, SubFactory, Trait, post_generation
 from factory.django import DjangoModelFactory
 
 from core.marker_utils import generate_marker_variants
@@ -132,7 +132,7 @@ class MarkerFactory(DjangoModelFactory):
 
     @post_generation
     def generate_variants(obj, create, extracted, **kwargs):
-        if not create:
+        if not create or extracted is False:
             return
         generate_marker_variants(obj)
 
@@ -159,6 +159,9 @@ class ExhibitFactory(DjangoModelFactory):
         model = Exhibit
         skip_postgeneration_save = True
 
+    class Params:
+        lightweight = Trait(artworks=[], augmenteds=[])
+
     owner = SubFactory(ProfileFactory)  # Use ProfileFactory for the owner
     name = Faker("sentence", nb_words=3)  # Generate a random unique name
     slug = LazyAttribute(
@@ -180,7 +183,7 @@ class ExhibitFactory(DjangoModelFactory):
     def artworks(self, create, extracted, **kwargs):
         if not create:
             return
-        if extracted:
+        if extracted is not None:
             self.artworks.set(extracted)
         else:
             self.artworks.set(
@@ -194,7 +197,7 @@ class ExhibitFactory(DjangoModelFactory):
     def augmenteds(self, create, extracted, **kwargs):
         if not create:
             return
-        if extracted:
+        if extracted is not None:
             self.augmenteds.set(extracted)
         else:
             augmented = random.randint(0, 5)

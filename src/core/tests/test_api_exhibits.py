@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
+from core.models import Exhibit
 from core.serializers import ArtworkSerializer, ObjectSerializer
 from core.tests.factory import ExhibitFactory
 from users.tests.factory import ProfileFactory, UserFactory
@@ -53,7 +54,9 @@ class TestExhibitAPI(TestCase):
     def test_api_exhibit_lists_multiple_exhibits(self):
         """API returns multiple exhibits if there are multiple exhibits"""
         for i in range(settings.PAGE_SIZE + 1):
-            ExhibitFactory(owner=self.profile, name=f"name_{i}", slug=f"slug_{i}")
+            Exhibit.objects.create(
+                owner=self.profile, name=f"name_{i}", slug=f"slug_{i}"
+            )
         response = self.client.get("/api/v1/exhibits/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -146,9 +149,9 @@ class TestExhibitAPI(TestCase):
 
     def test_searching_by_name_filters_exhibits(self):
         """Test that the exhibit API filters results using name"""
-        exhibit = ExhibitFactory(owner=self.profile, name="test")
-        ExhibitFactory(owner=self.profile, name="not similar 2")
-        ExhibitFactory(owner=self.profile, name="not similar 3")
+        exhibit = ExhibitFactory(owner=self.profile, name="test", lightweight=True)
+        ExhibitFactory(owner=self.profile, name="not similar 2", lightweight=True)
+        ExhibitFactory(owner=self.profile, name="not similar 3", lightweight=True)
         response = self.client.get("/api/v1/exhibits/?search=test")
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -161,7 +164,9 @@ class TestExhibitAPI(TestCase):
     def test_searching_by_name_with_special_characters(self):
         """Test that the exhibit API filters results using name with special characters"""
         exhibit = ExhibitFactory(
-            owner=self.profile, name="test@#$%^&*() ação pátio câmara índio"
+            owner=self.profile,
+            name="test@#$%^&*() ação pátio câmara índio",
+            lightweight=True,
         )
 
         response = self.client.get("/api/v1/exhibits/?search=test@")
@@ -193,7 +198,7 @@ class TestExhibitAPI(TestCase):
 
     def test_searching_exhibits_by_invalid_name(self):
         """Test that the exhibit cannot be searched using invalid name"""
-        _ = ExhibitFactory(owner=self.profile, name="test")
+        _ = ExhibitFactory(owner=self.profile, name="test", lightweight=True)
         response = self.client.get("/api/v1/exhibits/?search=invalid")
         self.assertEqual(response.status_code, 200)
         data = response.json()
@@ -202,9 +207,9 @@ class TestExhibitAPI(TestCase):
 
     def test_search_with_owner_and_name(self):
         """Test that the exhibit can be searched using owner id and name"""
-        exhibit = ExhibitFactory(owner=self.profile, name="test")
-        _ = ExhibitFactory(name="not similar 2")
-        _ = ExhibitFactory(owner=self.profile, name="not similar 3")
+        exhibit = ExhibitFactory(owner=self.profile, name="test", lightweight=True)
+        _ = ExhibitFactory(name="not similar 2", lightweight=True)
+        _ = ExhibitFactory(owner=self.profile, name="not similar 3", lightweight=True)
         response = self.client.get(
             f"/api/v1/exhibits/?owner={self.profile.user.id}&search=test"
         )

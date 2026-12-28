@@ -13,7 +13,7 @@ from users.tests.factory import ProfileFactory, UserFactory
 
 class TestExhibitDetailUrl(TestCase):
     def setUp(self):
-        self.exhibit = ExhibitFactory(slug="my-exhibit")
+        self.exhibit = ExhibitFactory(slug="my-exhibit", lightweight=True)
 
     def detail(self, host):
         response = self.client.get(

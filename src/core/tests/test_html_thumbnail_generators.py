@@ -322,11 +322,11 @@ class TestArtworkThumbnailTemplates(TestCase):
 
 
 class TestExhibitThumbnailTemplates(TestCase):
-    def setUp(self):
-        self.exhibit = ExhibitFactory(name="Test Exhibit", slug="test-exhibit")
-        artwork1 = ArtworkFactory()
-        artwork2 = ArtworkFactory()
-        self.exhibit.artworks.add(artwork1, artwork2)
+    @classmethod
+    def setUpTestData(cls):
+        cls.exhibit = ExhibitFactory(
+            name="Test Exhibit", slug="test-exhibit", lightweight=True
+        )
 
     def test_exhibit_thumbnail_not_editable(self):
         html = render_template(

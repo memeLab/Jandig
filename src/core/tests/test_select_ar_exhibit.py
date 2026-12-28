@@ -10,12 +10,8 @@ class TestExhibitSelect(TestCase):
         """
         Test the exhibit selection page
         """
-        e1 = ExhibitFactory(name="Exhibit 1", slug="exhibit-1")
-        e2 = ExhibitFactory(name="Exhibit 2", slug="exhibit-2")
-        e1.exhibit_type = ExhibitTypes.AR
-        e2.exhibit_type = ExhibitTypes.AR
-        e1.save()
-        e2.save()
+        e1 = ExhibitFactory(name="Exhibit 1", slug="exhibit-1", lightweight=True)
+        e2 = ExhibitFactory(name="Exhibit 2", slug="exhibit-2", lightweight=True)
         response = self.client.get(reverse("exhibit_select"))
 
         assert response.status_code == 200
@@ -30,25 +26,29 @@ class TestExhibitSelect(TestCase):
         Test the exhibit selection page doesn't offer MR exhibits
         """
         e1 = ExhibitFactory(
-            name="Exhibit 1", slug="exhibit-1", exhibit_type=ExhibitTypes.MR
+            name="Exhibit 1",
+            slug="exhibit-1",
+            exhibit_type=ExhibitTypes.MR,
+            lightweight=True,
         )
         e2 = ExhibitFactory(
-            name="Exhibit 2", slug="exhibit-2", exhibit_type=ExhibitTypes.MR
+            name="Exhibit 2",
+            slug="exhibit-2",
+            exhibit_type=ExhibitTypes.MR,
+            lightweight=True,
         )
         e3 = ExhibitFactory(
-            name="Exhibit 3", slug="exhibit-3", exhibit_type=ExhibitTypes.AR
+            name="Exhibit 3",
+            slug="exhibit-3",
+            exhibit_type=ExhibitTypes.AR,
+            lightweight=True,
         )
         e4 = ExhibitFactory(
-            name="Exhibit 4", slug="exhibit-4", exhibit_type=ExhibitTypes.AR
+            name="Exhibit 4",
+            slug="exhibit-4",
+            exhibit_type=ExhibitTypes.AR,
+            lightweight=True,
         )
-        e1.exhibit_type = ExhibitTypes.MR
-        e2.exhibit_type = ExhibitTypes.MR
-        e1.save()
-        e2.save()
-        e3.exhibit_type = ExhibitTypes.AR
-        e4.exhibit_type = ExhibitTypes.AR
-        e3.save()
-        e4.save()
 
         response = self.client.get(reverse("exhibit_select"))
 

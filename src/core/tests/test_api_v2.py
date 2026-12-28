@@ -26,37 +26,38 @@ class TestContentApiV2(TestCase):
                 for url in response.json().values():
                     self.assertEqual(self.client.get(url).status_code, 200)
 
-    def setUp(self):
-        self.profile = User.objects.create_user(username="owner").profile
-        self.marker = Marker.objects.create(
-            owner=self.profile,
+    @classmethod
+    def setUpTestData(cls):
+        cls.profile = User.objects.create_user(username="owner").profile
+        cls.marker = Marker.objects.create(
+            owner=cls.profile,
             source="markers/source.png",
             marker_img="markers/marker.png",
             print_img="markers/print.png",
             title="Marker",
             author="Author",
         )
-        self.sound = Sound.objects.create(
-            owner=self.profile, file="sounds/sound.mp3", title="Sound", author="Author"
+        cls.sound = Sound.objects.create(
+            owner=cls.profile, file="sounds/sound.mp3", title="Sound", author="Author"
         )
-        self.obj = Object.objects.create(
-            owner=self.profile,
+        cls.obj = Object.objects.create(
+            owner=cls.profile,
             source="objects/source.png",
-            sound=self.sound,
+            sound=cls.sound,
             title="Object",
             author="Author",
             file_extension="png",
         )
-        self.artworks = [
+        cls.artworks = [
             Artwork.objects.create(
-                author=self.profile, marker=self.marker, augmented=self.obj, title=title
+                author=cls.profile, marker=cls.marker, augmented=cls.obj, title=title
             )
             for title in ("First", "Second")
         ]
-        self.exhibit = Exhibit.objects.create(
-            owner=self.profile, name="Exhibit", slug="exhibit"
+        cls.exhibit = Exhibit.objects.create(
+            owner=cls.profile, name="Exhibit", slug="exhibit"
         )
-        self.exhibit.artworks.set(self.artworks)
+        cls.exhibit.artworks.set(cls.artworks)
 
     def test_exhibit_relationships_are_links_and_other_fields_match_v1(self):
         self.exhibit.augmenteds.add(self.obj)

@@ -8,11 +8,9 @@ from core.tests.factory import ExhibitFactory
 class TestExhibitSelectFilter(TestCase):
     @staticmethod
     def make_ar_exhibit(name, slug):
-        """ExhibitFactory randomises exhibit_type, so pin it after creation."""
-        exhibit = ExhibitFactory(name=name, slug=slug)
-        exhibit.exhibit_type = ExhibitTypes.AR
-        exhibit.save()
-        return exhibit
+        return ExhibitFactory(
+            name=name, slug=slug, exhibit_type=ExhibitTypes.AR, lightweight=True
+        )
 
     def setUp(self):
         self.mitologia = self.make_ar_exhibit(
@@ -51,9 +49,12 @@ class TestExhibitSelectFilter(TestCase):
         assert response.context["search"] == "mitologia"
 
     def test_mr_exhibits_are_never_offered(self):
-        mr = ExhibitFactory(name="Mitologia MR", slug="mr")
-        mr.exhibit_type = ExhibitTypes.MR
-        mr.save()
+        mr = ExhibitFactory(
+            name="Mitologia MR",
+            slug="mr",
+            exhibit_type=ExhibitTypes.MR,
+            lightweight=True,
+        )
 
         response = self.client.get(reverse("exhibit_select"), {"search": "mitologia"})
 

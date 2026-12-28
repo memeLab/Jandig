@@ -37,8 +37,10 @@ class TestDocumentedApiContract(TestCase):
             assert key in response.json(), f"missing {key} in the pagination envelope"
 
     def test_exhibits_can_be_filtered_by_name_substring(self):
-        ExhibitFactory(name="Mitologia Estendida", slug="mitologia-estendida")
-        ExhibitFactory(name="Something Else", slug="something-else")
+        ExhibitFactory(
+            name="Mitologia Estendida", slug="mitologia-estendida", lightweight=True
+        )
+        ExhibitFactory(name="Something Else", slug="something-else", lightweight=True)
 
         response = self.client.get("/api/v1/exhibits/", {"search": "mitologia"})
         names = [item["name"] for item in response.json()["results"]]
@@ -46,14 +48,14 @@ class TestDocumentedApiContract(TestCase):
         assert names == ["Mitologia Estendida"]
 
     def test_exhibits_filtered_by_a_non_integer_owner_return_nothing(self):
-        ExhibitFactory(name="Any", slug="any")
+        ExhibitFactory(name="Any", slug="any", lightweight=True)
 
         response = self.client.get("/api/v1/exhibits/", {"owner": "not-a-number"})
 
         assert response.json()["count"] == 0
 
     def test_exhibit_owner_is_serialized_as_a_numeric_id(self):
-        exhibit = ExhibitFactory(name="Owned", slug="owned")
+        exhibit = ExhibitFactory(name="Owned", slug="owned", lightweight=True)
 
         response = self.client.get(f"/api/v1/exhibits/{exhibit.pk}/")
 

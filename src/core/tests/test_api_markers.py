@@ -55,7 +55,10 @@ class TestMarkerAPI(TestCase):
     def test_api_markers_lists_multiple_markers(self):
         for _ in range(settings.PAGE_SIZE + 1):
             MarkerFactory.create(
-                owner=self.profile, title="Test Marker", author="Test Author"
+                owner=self.profile,
+                title="Test Marker",
+                author="Test Author",
+                generate_variants=False,
             )
 
         response = self.client.get("/api/v1/markers/")

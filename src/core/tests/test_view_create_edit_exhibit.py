@@ -48,7 +48,7 @@ class TestCreateARExhibitView(TestCase):
 
     def test_create_exhibit_slug_already_exists(self):
         # Create an exhibit with the same slug
-        _ = ExhibitFactory(owner=self.profile, slug="my-test-exhibit")
+        _ = ExhibitFactory(owner=self.profile, slug="my-test-exhibit", lightweight=True)
         self.assertEqual(Exhibit.objects.count(), 1)  # No exhibit should be created
 
         url = reverse("create-ar-exhibit")
@@ -68,7 +68,7 @@ class TestCreateARExhibitView(TestCase):
 
     def test_create_exhibit_name_already_exists(self):
         # Create an exhibit with the same name
-        _ = ExhibitFactory(owner=self.profile, name="My Test Exhibit")
+        _ = ExhibitFactory(owner=self.profile, name="My Test Exhibit", lightweight=True)
         assert Exhibit.objects.count() == 1  # No exhibit should be created
 
         url = reverse("create-ar-exhibit")
@@ -214,6 +214,7 @@ class TestEditExhibitView(TestCase):
             artworks=[self.artwork1],
             name="Edit Exhibit",
             slug="my-exhibit",
+            augmenteds=[],
         )
 
     def test_edit_exhibit_requires_login(self):
@@ -245,7 +246,7 @@ class TestEditExhibitView(TestCase):
     def test_edit_exhibit_only_owner_can_edit(self):
         other_user = UserFactory(username="otheruser")
         other_profile = ProfileFactory(user=other_user)
-        other_exhibit = ExhibitFactory(owner=other_profile)
+        other_exhibit = ExhibitFactory(owner=other_profile, lightweight=True)
         url = reverse("edit-ar-exhibit", kwargs={"pk": other_exhibit.id})
         response = self.client.get(url)
         assert response.status_code == 404
@@ -271,7 +272,7 @@ class TestEditExhibitView(TestCase):
 
     def test_edit_exhibit_slug_already_exists(self):
         # Create another exhibit with the same slug
-        ExhibitFactory(owner=self.profile, slug="taken-slug")
+        ExhibitFactory(owner=self.profile, slug="taken-slug", lightweight=True)
         url = reverse("edit-ar-exhibit", kwargs={"pk": self.exhibit.id})
         data = {
             "name": "New Name",
@@ -288,7 +289,7 @@ class TestEditExhibitView(TestCase):
         assert self.exhibit.slug != "taken-slug"
 
     def test_edit_exhibit_name_already_exists(self):
-        ExhibitFactory(owner=self.profile, name="Taken Name")
+        ExhibitFactory(owner=self.profile, name="Taken Name", lightweight=True)
         url = reverse("edit-ar-exhibit", kwargs={"pk": self.exhibit.id})
         data = {
             "name": "Taken Name",
