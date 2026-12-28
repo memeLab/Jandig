@@ -79,4 +79,4 @@ USER jandig
 
 WORKDIR /jandig
 
-CMD ["/bin/bash", "-c", "/jandig/etc/create_buckets.sh && /jandig/run.sh"]
+CMD ["/bin/bash", "-c", "/jandig/etc/create_buckets.sh && exec /jandig/run.sh"]
