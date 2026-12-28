@@ -1,5 +1,24 @@
 # Jandig API reference
 
+## API v2
+
+The read-only v2 API currently provides `/api/v2/markers/` and
+`/api/v2/objects/`, plus detail endpoints at `/api/v2/markers/<id>/` and
+`/api/v2/objects/<id>/`. Other endpoints remain available in v1 only.
+
+V2 retains the v1 fields, ordering, file URLs, and limit/offset pagination,
+except that `owner` is a numeric profile ID and an object's `sound` is a
+numeric sound ID or `null` instead of a nested object. Profiles and sounds can
+currently be retrieved through their v1 endpoints. Content is publicly
+readable and cannot be modified through these endpoints.
+
+V2 returns JSON by default and supports `?format=modal` on detail endpoints
+for the site's HTML fragments. It does not provide DRF's `?format=api`
+browsable renderer; interactive OpenAPI documentation is available at
+`/api/v2/docs`.
+
+## API v1
+
 The Jandig server exposes a small read-only HTTP API under `/api/v1/`, used by
 the AR viewer and by the Meta Quest MR app. This page documents what it
 actually does today.

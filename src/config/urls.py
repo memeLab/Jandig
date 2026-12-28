@@ -11,6 +11,7 @@ from rest_framework_simplejwt.views import (
     TokenVerifyView,
 )
 
+from core.api_v2 import api as api_v2
 from core.views.api_views import MarkerGeneratorAPIView
 from core.views.static_views import serve_docs
 from core.views.viewsets import (
@@ -33,6 +34,7 @@ api_router.register("sounds", SoundViewset, basename="sound")
 urlpatterns = [
     path(settings.DJANGO_ADMIN_URL, admin.site.urls),
     path("api/v1/", include(api_router.urls)),
+    path("api/v2/", api_v2.urls),
     path(
         "api/v1/markergenerator/",
         MarkerGeneratorAPIView.as_view(),

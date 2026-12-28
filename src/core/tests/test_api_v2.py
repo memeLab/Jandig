@@ -1,0 +1,139 @@
+from django.test import TestCase
+
+from core.models import Artwork, Exhibit, Marker, Object, Sound
+from users.models import User
+
+
+class TestContentApiV2(TestCase):
+    def setUp(self):
+        self.profile = User.objects.create_user(username="owner").profile
+        self.marker = Marker.objects.create(
+            owner=self.profile,
+            source="markers/source.png",
+            marker_img="markers/marker.png",
+            print_img="markers/print.png",
+            title="Marker",
+            author="Author",
+        )
+        self.sound = Sound.objects.create(
+            owner=self.profile, file="sounds/sound.mp3", title="Sound", author="Author"
+        )
+        self.obj = Object.objects.create(
+            owner=self.profile,
+            source="objects/source.png",
+            sound=self.sound,
+            title="Object",
+            author="Author",
+            file_extension="png",
+        )
+        artworks = [
+            Artwork.objects.create(
+                author=self.profile, marker=self.marker, augmented=self.obj, title=title
+            )
+            for title in ("First", "Second")
+        ]
+        exhibit = Exhibit.objects.create(
+            owner=self.profile, name="Exhibit", slug="exhibit"
+        )
+        exhibit.artworks.set(artworks)
+
+    def test_flat_relationships_and_other_fields_match_v1(self):
+        for endpoint, instance in (("markers", self.marker), ("objects", self.obj)):
+            with self.subTest(endpoint=endpoint):
+                v1 = self.client.get(f"/api/v1/{endpoint}/{instance.pk}/").json()
+                response = self.client.get(f"/api/v2/{endpoint}/{instance.pk}/")
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertIsInstance(v1["owner"], dict)
+                v1["owner"] = self.profile.pk
+                if endpoint == "objects":
+                    self.assertIsInstance(v1["sound"], dict)
+                    v1["sound"] = self.sound.pk
+                self.assertEqual(data, v1)
+                self.assertEqual(data["artworks_count"], 2)
+                self.assertEqual(data["exhibits_count"], 1)
+
+    def test_optional_relationships_and_files_are_null(self):
+        self.obj.sound = None
+        self.obj.save()
+        data = self.client.get(f"/api/v2/objects/{self.obj.pk}/").json()
+        self.assertIsNone(data["sound"])
+        self.assertIsNone(data["audio_description"])
+        data = self.client.get(f"/api/v2/markers/{self.marker.pk}/").json()
+        self.assertIsNone(data["thumb_img"])
+
+    def test_audio_description_url_matches_v1(self):
+        self.obj.audio_description = "objects/description.mp3"
+        self.obj.save()
+        v1 = self.client.get(f"/api/v1/objects/{self.obj.pk}/").json()
+        v2 = self.client.get(f"/api/v2/objects/{self.obj.pk}/").json()
+        self.assertEqual(v2["audio_description"], v1["audio_description"])
+
+    def test_lists_paginate_like_v1(self):
+        Marker.objects.create(owner=self.profile, source="markers/second.png")
+        Object.objects.create(owner=self.profile, source="objects/second.png")
+        for endpoint in ("markers", "objects"):
+            with self.subTest(endpoint=endpoint):
+                url = f"/api/v2/{endpoint}/"
+                response = self.client.get(url, {"limit": 1})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["count"], 2)
+                self.assertEqual(len(response.json()["results"]), 1)
+                self.assertEqual(
+                    response.json()["next"],
+                    f"http://testserver{url}?limit=1&offset=1",
+                )
+                first = response.json()["results"][0]
+                self.assertEqual(first, self.client.get(f"{url}{first['id']}/").json())
+
+                response = self.client.get(url, {"limit": 1, "offset": 2})
+                self.assertEqual(response.json()["results"], [])
+                self.assertEqual(
+                    response.json()["previous"],
+                    f"http://testserver{url}?limit=1&offset=1",
+                )
+
+        self.assertEqual(
+            self.client.get("/api/v2/markers/", {"limit": "invalid"}).json()["count"],
+            2,
+        )
+
+    def test_default_page_size_matches_v1(self):
+        for index in range(20):
+            Marker.objects.create(owner=self.profile, source=f"markers/{index}.png")
+        response = self.client.get("/api/v2/markers/").json()
+        self.assertEqual(response["count"], 21)
+        self.assertEqual(len(response["results"]), 20)
+        self.assertEqual(
+            response["next"], "http://testserver/api/v2/markers/?limit=20&offset=20"
+        )
+
+    def test_missing_items_and_writes(self):
+        for endpoint in ("markers", "objects"):
+            with self.subTest(endpoint=endpoint):
+                self.assertEqual(
+                    self.client.get(f"/api/v2/{endpoint}/99999/").status_code, 404
+                )
+                self.assertEqual(
+                    self.client.post(f"/api/v2/{endpoint}/", {}).status_code, 405
+                )
+
+    def test_modal_details_and_openapi(self):
+        for endpoint, instance in (("markers", self.marker), ("objects", self.obj)):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(
+                    f"/api/v2/{endpoint}/{instance.pk}/",
+                    {"format": "modal", "go_back_url": "/previous/"},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, instance.title)
+                self.assertContains(response, "/previous/")
+                self.assertEqual(
+                    self.client.get(
+                        f"/api/v2/{endpoint}/", {"format": "modal"}
+                    ).status_code,
+                    404,
+                )
+        schema = self.client.get("/api/v2/openapi.json")
+        self.assertEqual(schema.status_code, 200)
+        self.assertIn("/api/v2/markers/", schema.json()["paths"])
