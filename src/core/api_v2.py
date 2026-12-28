@@ -8,7 +8,8 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
 
 from core import qrcodes
-from core.models import Artwork, Marker, Object
+from core.models import Artwork, Marker, Object, Sound
+from users.models import Profile
 
 api = NinjaAPI(title="Jandig API", version="2.0", urls_namespace="api-v2")
 
@@ -19,7 +20,16 @@ def api_root(request: HttpRequest) -> dict[str, str]:
         "markers": request.build_absolute_uri(reverse("api-v2:list_markers")),
         "objects": request.build_absolute_uri(reverse("api-v2:list_objects")),
         "artworks": request.build_absolute_uri(reverse("api-v2:list_artworks")),
+        "profiles": request.build_absolute_uri(reverse("api-v2:list_profiles")),
+        "sounds": request.build_absolute_uri(reverse("api-v2:list_sounds")),
     }
+
+
+def relationship_url(view_name, object_id, context):
+    if object_id is None:
+        return None
+    path = reverse(f"api-v2:{view_name}", args=[object_id])
+    return context["request"].build_absolute_uri(path)
 
 
 def file_url(file, context):
@@ -30,7 +40,7 @@ def file_url(file, context):
 
 class ContentSchema(Schema):
     id: int
-    owner: int
+    owner: str
     source: str | None
     created: str = Field(json_schema_extra={"format": "date-time"})
     author: str
@@ -40,8 +50,8 @@ class ContentSchema(Schema):
     exhibits_count: int
 
     @staticmethod
-    def resolve_owner(obj):
-        return obj.owner_id
+    def resolve_owner(obj, context):
+        return relationship_url("get_profile", obj.owner_id, context)
 
     @staticmethod
     def resolve_created(obj):
@@ -76,22 +86,22 @@ class MarkerSchema(ContentSchema):
 
 class ObjectSchema(ContentSchema):
     audio_description: str | None
-    sound: int | None
+    sound: str | None
 
     @staticmethod
     def resolve_audio_description(obj, context):
         return file_url(obj.audio_description, context)
 
     @staticmethod
-    def resolve_sound(obj):
-        return obj.sound_id
+    def resolve_sound(obj, context):
+        return relationship_url("get_sound", obj.sound_id, context)
 
 
 class ArtworkSchema(Schema):
     id: int
-    author: int
-    marker: int
-    augmented: int
+    author: str
+    marker: str
+    augmented: str
     title: str
     description: str
     created: str = Field(json_schema_extra={"format": "date-time"})
@@ -100,19 +110,19 @@ class ArtworkSchema(Schema):
     scale_y: float
     position_x: float
     position_y: float
-    sound: int | None
+    sound: str | None
 
     @staticmethod
-    def resolve_author(obj):
-        return obj.author_id
+    def resolve_author(obj, context):
+        return relationship_url("get_profile", obj.author_id, context)
 
     @staticmethod
-    def resolve_marker(obj):
-        return obj.marker_id
+    def resolve_marker(obj, context):
+        return relationship_url("get_marker", obj.marker_id, context)
 
     @staticmethod
-    def resolve_augmented(obj):
-        return obj.augmented_id
+    def resolve_augmented(obj, context):
+        return relationship_url("get_object", obj.augmented_id, context)
 
     @staticmethod
     def resolve_created(obj):
@@ -123,8 +133,46 @@ class ArtworkSchema(Schema):
         return obj.api_exhibits_count
 
     @staticmethod
-    def resolve_sound(obj):
-        return obj.sound_id
+    def resolve_sound(obj, context):
+        return relationship_url("get_sound", obj.sound_id, context)
+
+
+class ProfileSchema(Schema):
+    id: int
+    username: str = Field(validation_alias="user.username")
+    user_id: int
+
+
+class SoundSchema(Schema):
+    id: int
+    owner: str
+    file: str | None
+    created: str = Field(json_schema_extra={"format": "date-time"})
+    author: str
+    title: str
+    artworks_count: int
+    objects_count: int
+    exhibits_count: int
+
+    @staticmethod
+    def resolve_owner(obj, context):
+        return relationship_url("get_profile", obj.owner_id, context)
+
+    @staticmethod
+    def resolve_file(obj, context):
+        return file_url(obj.file, context)
+
+    @staticmethod
+    def resolve_created(obj):
+        return DateTimeField().to_representation(obj.created)
+
+    @staticmethod
+    def resolve_artworks_count(obj):
+        return obj.api_artworks_count
+
+    @staticmethod
+    def resolve_exhibits_count(obj):
+        return obj.api_exhibits_count
 
 
 class MarkerPage(Schema):
@@ -146,6 +194,28 @@ class ArtworkPage(Schema):
     next: str | None
     previous: str | None
     results: list[ArtworkSchema]
+
+
+class ProfilePage(Schema):
+    count: int
+    next: str | None
+    previous: str | None
+    results: list[ProfileSchema]
+
+
+class SoundPage(Schema):
+    count: int
+    next: str | None
+    previous: str | None
+    results: list[SoundSchema]
+
+
+def sound_queryset():
+    return Sound.objects.annotate(
+        api_artworks_count=Count("artworks", distinct=True),
+        objects_count=Count("ar_objects", distinct=True),
+        api_exhibits_count=Count("exhibits", distinct=True),
+    ).order_by("id")
 
 
 def artwork_queryset():
@@ -241,3 +311,45 @@ def get_artwork(request, artwork_id: int, format: str = "json"):
             },
         )
     return artwork
+
+
+@api.get("/profiles/", response=ProfilePage, tags=["profiles"])
+def list_profiles(
+    request,
+    limit: str | None = None,
+    offset: str | None = None,
+    format: str = "json",
+    user: int | None = None,
+):
+    check_format(format)
+    queryset = Profile.objects.select_related("user").order_by("id")
+    if user is not None:
+        queryset = queryset.filter(user_id=user)
+    return paginate(request, queryset)
+
+
+@api.get("/profiles/{profile_id}/", response=ProfileSchema, tags=["profiles"])
+def get_profile(request, profile_id: int, format: str = "json"):
+    check_format(format)
+    return get_object_or_404(Profile.objects.select_related("user"), pk=profile_id)
+
+
+@api.get("/sounds/", response=SoundPage, tags=["sounds"])
+def list_sounds(
+    request, limit: str | None = None, offset: str | None = None, format: str = "json"
+):
+    check_format(format)
+    return paginate(request, sound_queryset())
+
+
+@api.get("/sounds/{sound_id}/", response=SoundSchema, tags=["sounds"])
+def get_sound(request, sound_id: int, format: str = "json"):
+    check_format(format, detail=True)
+    sound = get_object_or_404(sound_queryset(), pk=sound_id)
+    if format == "modal":
+        return render(
+            request,
+            "core/templates/sound_modal.jinja2",
+            {"sound": sound, "go_back_url": request.GET.get("go_back_url")},
+        )
+    return sound

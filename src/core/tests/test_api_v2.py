@@ -17,6 +17,8 @@ class TestContentApiV2(TestCase):
                         "markers": f"{scheme}://testserver/api/v2/markers/",
                         "objects": f"{scheme}://testserver/api/v2/objects/",
                         "artworks": f"{scheme}://testserver/api/v2/artworks/",
+                        "profiles": f"{scheme}://testserver/api/v2/profiles/",
+                        "sounds": f"{scheme}://testserver/api/v2/sounds/",
                     },
                 )
                 for url in response.json().values():
@@ -68,10 +70,17 @@ class TestContentApiV2(TestCase):
                 v1 = self.client.get(f"/api/v1/artworks/{artwork.pk}/").json()
                 response = self.client.get(f"/api/v2/artworks/{artwork.pk}/")
                 self.assertEqual(response.status_code, 200)
-                for field in ("author", "marker", "augmented", "sound"):
+                for field, endpoint in (
+                    ("author", "profiles"),
+                    ("marker", "markers"),
+                    ("augmented", "objects"),
+                    ("sound", "sounds"),
+                ):
                     if v1[field] is not None:
                         self.assertIsInstance(v1[field], dict)
-                        v1[field] = v1[field]["id"]
+                        v1[field] = (
+                            f"http://testserver/api/v2/{endpoint}/{v1[field]['id']}/"
+                        )
                 self.assertEqual(response.json(), v1)
                 self.assertEqual(response.json()["exhibits_count"], 1)
 
@@ -92,13 +101,69 @@ class TestContentApiV2(TestCase):
                 self.assertEqual(response.status_code, 200)
                 data = response.json()
                 self.assertIsInstance(v1["owner"], dict)
-                v1["owner"] = self.profile.pk
+                v1["owner"] = f"http://testserver/api/v2/profiles/{self.profile.pk}/"
                 if endpoint == "objects":
                     self.assertIsInstance(v1["sound"], dict)
-                    v1["sound"] = self.sound.pk
+                    v1["sound"] = f"http://testserver/api/v2/sounds/{self.sound.pk}/"
                 self.assertEqual(data, v1)
                 self.assertEqual(data["artworks_count"], 2)
                 self.assertEqual(data["exhibits_count"], 1)
+
+    def test_relationship_links_are_absolute_and_resolvable(self):
+        artwork = self.artworks[0]
+        artwork.sound = self.sound
+        artwork.save()
+        for secure in (False, True):
+            for endpoint, instance, relationships in (
+                ("markers", self.marker, ("owner",)),
+                ("objects", self.obj, ("owner", "sound")),
+                ("artworks", artwork, ("author", "marker", "augmented", "sound")),
+                ("sounds", self.sound, ("owner",)),
+            ):
+                with self.subTest(secure=secure, endpoint=endpoint):
+                    response = self.client.get(
+                        f"/api/v2/{endpoint}/{instance.pk}/", secure=secure
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    scheme = "https" if secure else "http"
+                    for field in relationships:
+                        link = response.json()[field]
+                        self.assertTrue(
+                            link.startswith(f"{scheme}://testserver/api/v2/")
+                        )
+                        self.assertEqual(self.client.get(link).status_code, 200)
+
+    def test_profile_matches_v1_and_can_be_filtered_by_user(self):
+        other = User.objects.create_user(username="another").profile
+        response = self.client.get(f"/api/v2/profiles/{self.profile.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            self.client.get(f"/api/v1/profiles/{self.profile.pk}/").json(),
+        )
+        response = self.client.get("/api/v2/profiles/", {"user": other.user_id})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [profile["id"] for profile in response.json()["results"]], [other.pk]
+        )
+        self.assertEqual(
+            self.client.get("/api/v2/profiles/", {"user": "invalid"}).status_code, 422
+        )
+
+    def test_sound_fields_and_relationship_counts(self):
+        for artwork in self.artworks:
+            artwork.sound = self.sound
+            artwork.save()
+        exhibit = Exhibit.objects.get()
+        exhibit.sounds.add(self.sound)
+        response = self.client.get(f"/api/v2/sounds/{self.sound.pk}/")
+        self.assertEqual(response.status_code, 200)
+        expected = self.client.get(f"/api/v1/sounds/{self.sound.pk}/").json()
+        expected["owner"] = f"http://testserver/api/v2/profiles/{self.profile.pk}/"
+        expected["objects_count"] = 1
+        self.assertEqual(response.json(), expected)
+        self.assertEqual(response.json()["artworks_count"], 2)
+        self.assertEqual(response.json()["exhibits_count"], 1)
 
     def test_optional_relationships_and_files_are_null(self):
         self.obj.sound = None
@@ -119,7 +184,9 @@ class TestContentApiV2(TestCase):
     def test_lists_paginate_like_v1(self):
         Marker.objects.create(owner=self.profile, source="markers/second.png")
         Object.objects.create(owner=self.profile, source="objects/second.png")
-        for endpoint in ("markers", "objects", "artworks"):
+        User.objects.create_user(username="second")
+        Sound.objects.create(owner=self.profile, file="sounds/second.mp3")
+        for endpoint in ("markers", "objects", "artworks", "profiles", "sounds"):
             with self.subTest(endpoint=endpoint):
                 url = f"/api/v2/{endpoint}/"
                 response = self.client.get(url, {"limit": 1})
@@ -158,7 +225,7 @@ class TestContentApiV2(TestCase):
         )
 
     def test_missing_items_and_writes(self):
-        for endpoint in ("markers", "objects", "artworks"):
+        for endpoint in ("markers", "objects", "artworks", "profiles", "sounds"):
             with self.subTest(endpoint=endpoint):
                 self.assertEqual(
                     self.client.get(f"/api/v2/{endpoint}/99999/").status_code, 404
@@ -178,6 +245,7 @@ class TestContentApiV2(TestCase):
             ("markers", self.marker),
             ("objects", self.obj),
             ("artworks", self.artworks[0]),
+            ("sounds", self.sound),
         ):
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(
@@ -203,3 +271,7 @@ class TestContentApiV2(TestCase):
         self.assertIn("/api/v2/markers/", schema.json()["paths"])
         self.assertIn("/api/v2/artworks/", schema.json()["paths"])
         self.assertIn("/api/v2/artworks/{artwork_id}/", schema.json()["paths"])
+        self.assertIn("/api/v2/profiles/", schema.json()["paths"])
+        self.assertIn("/api/v2/profiles/{profile_id}/", schema.json()["paths"])
+        self.assertIn("/api/v2/sounds/", schema.json()["paths"])
+        self.assertIn("/api/v2/sounds/{sound_id}/", schema.json()["paths"])
