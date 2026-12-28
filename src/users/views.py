@@ -145,7 +145,7 @@ def edit_password(request):
 
         profile = Profile.objects.get(user=request.user)
         ctx = {
-            "form_password": PasswordChangeForm(request.user),
+            "form_password": form,
             "form_profile": ProfileForm(instance=profile),
         }
         return render(request, "users/profile-edit.jinja2", ctx)
