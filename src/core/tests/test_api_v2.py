@@ -20,6 +20,7 @@ class TestContentApiV2(TestCase):
                         "profiles": f"{scheme}://testserver/api/v2/profiles/",
                         "sounds": f"{scheme}://testserver/api/v2/sounds/",
                         "exhibits": f"{scheme}://testserver/api/v2/exhibits/",
+                        "docs": f"{scheme}://testserver/api/v2/docs",
                     },
                 )
                 for url in response.json().values():

@@ -24,6 +24,7 @@ def api_root(request: HttpRequest) -> dict[str, str]:
         "profiles": request.build_absolute_uri(reverse("api-v2:list_profiles")),
         "sounds": request.build_absolute_uri(reverse("api-v2:list_sounds")),
         "exhibits": request.build_absolute_uri(reverse("api-v2:list_exhibits")),
+        "docs": request.build_absolute_uri(reverse("api-v2:openapi-view")),
     }
 
 
