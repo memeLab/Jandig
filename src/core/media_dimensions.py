@@ -50,8 +50,8 @@ def _dimensions_from_video(file):
     try:
         container = av.open(file)
         try:
-            stream = container.streams.video[0]
-            return (stream.width, stream.height)
+            codec_context = container.streams.video[0].codec_context
+            return (codec_context.width, codec_context.height)
         finally:
             container.close()
     finally:

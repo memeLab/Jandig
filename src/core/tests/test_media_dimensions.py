@@ -38,9 +38,10 @@ def _make_mp4(width, height):
     buf = BytesIO()
     container = av.open(buf, mode="w", format="mp4")
     stream = container.add_stream("h264", rate=1)
-    stream.width = width
-    stream.height = height
-    stream.pix_fmt = "yuv420p"
+    codec_context = stream.codec_context
+    codec_context.width = width
+    codec_context.height = height
+    codec_context.pix_fmt = "yuv420p"
 
     frame = av.VideoFrame.from_ndarray(
         __import__("numpy").zeros((height, width, 3), dtype="uint8"), format="rgb24"
