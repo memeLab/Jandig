@@ -251,6 +251,14 @@ class TestObjectThumbnailTemplates(TestCase):
         assert "action-menu-container" in html
         assert 'data-disabled="true"' in html
 
+    def test_object_in_an_exhibit_hides_delete(self):
+        ExhibitFactory(artworks=[], augmenteds=[self.image_object])
+        html = render_template(
+            "core/templates/object_thumbnail.jinja2",
+            {"object": self.image_object, "editable": True},
+        )
+        assert 'data-disabled="true"' in html
+
     def test_object_in_use_by_self_can_be_edited(self):
         ArtworkFactory(augmented=self.image_object, author=self.image_object.owner)
         html = render_template(

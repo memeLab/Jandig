@@ -237,8 +237,7 @@ class TestConvertSpritesheetEndpoint(TestCase):
         )
         assert response.status_code == 200
         content = response.content.decode()
-        assert 'name="spritesheet_path"' in content
-        assert 'name="spritesheet_metadata_path"' in content
+        assert 'name="spritesheet_token"' in content
 
     def test_non_gif_returns_204(self):
         self.client.login(username=self.username, password=self.password)

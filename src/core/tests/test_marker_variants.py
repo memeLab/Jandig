@@ -237,9 +237,10 @@ class TestMarkerDeletion(TestCase):
         assert default_storage.exists(thumb_img_path)
 
         # Delete via the view
-        self.client.post(
-            reverse("delete-content"), {"content_type": "marker", "id": marker.pk}
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("delete-content"), {"content_type": "marker", "id": marker.pk}
+            )
 
         # Marker should be deleted from DB
         assert Marker.objects.count() == 0
@@ -265,7 +266,8 @@ class TestMarkerDeletion(TestCase):
         source_path = marker.source.name
         marker_img_path = marker.marker_img.name
 
-        marker.delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            marker.delete()
 
         assert not default_storage.exists(source_path)
         assert not default_storage.exists(marker_img_path)

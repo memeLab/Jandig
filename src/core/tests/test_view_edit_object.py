@@ -1,3 +1,4 @@
+import re
 from unittest.mock import patch
 
 from django.core.files.storage import default_storage
@@ -330,29 +331,17 @@ class TestObjectEditCrossType(TestCase):
         ):
             self._files_in_folder("missing")
 
+    def _spritesheet_token(self):
+        """Convert the example GIF through the HTMX endpoint, as the browser does."""
+        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
+            response = self.client.post(reverse("convert-spritesheet"), {"source": f})
+        return re.search(
+            r'name="spritesheet_token" value="([^"]+)"', response.content.decode()
+        ).group(1)
+
     def _upload_gif_with_spritesheet(self):
         """Upload a GIF object with spritesheet via the upload view."""
-        import json
-
-        from django.core.files.base import ContentFile
-
-        from core.spritesheet_converter import gif_to_spritesheet
-
-        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
-            gif_bytes = f.read()
-
-        # Pre-generate spritesheet and metadata in storage (simulates HTMX step)
-        png_bytes, metadata = gif_to_spritesheet(
-            ContentFile(gif_bytes, name="test.gif")
-        )
-
-        spritesheet_path = default_storage.save(
-            "objects/spritesheets/test_spritesheet.png", ContentFile(png_bytes)
-        )
-        metadata_path = default_storage.save(
-            "objects/spritesheets/test_metadata.json",
-            ContentFile(json.dumps(metadata).encode()),
-        )
+        spritesheet_token = self._spritesheet_token()
 
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
             response = self.client.post(
@@ -361,8 +350,7 @@ class TestObjectEditCrossType(TestCase):
                     "source": f,
                     "author": "Author",
                     "title": "GIF Object",
-                    "spritesheet_path": spritesheet_path,
-                    "spritesheet_metadata_path": metadata_path,
+                    "spritesheet_token": spritesheet_token,
                 },
             )
         assert response.status_code == status.HTTP_302_FOUND
@@ -481,13 +469,9 @@ class TestObjectEditCrossType(TestCase):
     def test_edit_glb_to_gif_to_glb_cycle(self):
         """Full cycle: GLB(thumbnail) -> GIF(spritesheet) -> GLB(thumbnail)."""
         import io
-        import json
 
-        from django.core.files.base import ContentFile
         from django.core.files.uploadedfile import SimpleUploadedFile
         from PIL import Image
-
-        from core.spritesheet_converter import gif_to_spritesheet
 
         # Start with GLB+thumbnail
         obj = self._upload_glb_with_thumbnail()
@@ -495,16 +479,7 @@ class TestObjectEditCrossType(TestCase):
         assert "thumbnail.png" in self._files_in_folder(pk)
 
         # Edit to GIF with spritesheet
-        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
-            gif_bytes = f.read()
-        png_bytes, metadata = gif_to_spritesheet(ContentFile(gif_bytes, name="t.gif"))
-        spritesheet_path = default_storage.save(
-            "objects/spritesheets/t_spritesheet.png", ContentFile(png_bytes)
-        )
-        metadata_path = default_storage.save(
-            "objects/spritesheets/t_metadata.json",
-            ContentFile(json.dumps(metadata).encode()),
-        )
+        spritesheet_token = self._spritesheet_token()
 
         url = reverse("edit-object", kwargs={"pk": pk})
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
@@ -514,8 +489,7 @@ class TestObjectEditCrossType(TestCase):
                     "source": f,
                     "author": "Author",
                     "title": "Now GIF",
-                    "spritesheet_path": spritesheet_path,
-                    "spritesheet_metadata_path": metadata_path,
+                    "spritesheet_token": spritesheet_token,
                 },
             )
         assert response.status_code == status.HTTP_302_FOUND
@@ -554,3 +528,75 @@ class TestObjectEditCrossType(TestCase):
         assert "metadata.json" not in files_final  # GIF metadata cleaned
         assert "thumbnail.png" in files_final
         assert "source.glb" in files_final
+
+
+class TestSpritesheetPathsCannotBeForged(TestCase):
+    """The spritesheet paths an object form sends back must not reach other files.
+
+    `relocate_files` moves whatever the spritesheet fields point at into the
+    object's folder and deletes the original, so a forged path would let one
+    user take (and remove) another user's files.
+    """
+
+    def setUp(self):
+        # A GIF source, so the factory gives the victim spritesheet files too.
+        self.victim = ObjectFactory(source=get_example_object("peixe.gif"))
+        self.victim_files = [
+            self.victim.source.name,
+            self.victim.spritesheet_file.name,
+        ]
+        self.attacker = User.objects.create_user(username="attacker", password="x")
+        self.client.force_login(self.attacker)
+
+    def assert_victim_files_untouched(self):
+        for path in self.victim_files:
+            assert default_storage.exists(path), path
+
+    def test_raw_paths_are_ignored_on_upload(self):
+        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
+            response = self.client.post(
+                reverse("object-upload"),
+                {
+                    "source": f,
+                    "author": "Author",
+                    "title": "Stolen",
+                    "spritesheet_path": self.victim.source.name,
+                    "spritesheet_metadata_path": self.victim.spritesheet_file.name,
+                },
+            )
+
+        assert response.status_code == status.HTTP_302_FOUND
+        self.assert_victim_files_untouched()
+        stolen = Object.objects.get(title="Stolen")
+        assert not stolen.spritesheet_file
+
+    def test_token_issued_to_another_user_is_ignored_on_edit(self):
+        other_user = User.objects.create_user(username="other", password="x")
+        self.client.force_login(other_user)
+        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
+            response = self.client.post(reverse("convert-spritesheet"), {"source": f})
+        token = re.search(
+            r'name="spritesheet_token" value="([^"]+)"', response.content.decode()
+        ).group(1)
+        other_users_spritesheet = default_storage.listdir("objects/spritesheets")[1]
+
+        self.client.force_login(self.attacker)
+        obj = ObjectFactory(owner=self.attacker.profile)
+        with open(EXAMPLE_OBJECT_PATH, "rb") as f:
+            response = self.client.post(
+                reverse("edit-object", kwargs={"pk": obj.pk}),
+                {
+                    "source": f,
+                    "author": "Author",
+                    "title": "Stolen",
+                    "spritesheet_token": token,
+                },
+            )
+
+        assert response.status_code == status.HTTP_302_FOUND
+        assert (
+            default_storage.listdir("objects/spritesheets")[1]
+            == other_users_spritesheet
+        )
+        obj.refresh_from_db()
+        assert not obj.spritesheet_file

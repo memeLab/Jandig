@@ -3,9 +3,11 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import ProtectedError, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.response import TemplateResponse
@@ -39,6 +41,9 @@ from core.upload_limits import IMAGE_OBJECT, upload_size_error
 from users.services.turnstile_service import verify_turnstile
 
 COLLECTION_PAGE = "core/collection.jinja2"
+
+SPRITESHEET_TOKEN_SALT = "core.views.spritesheet"
+SPRITESHEET_TOKEN_MAX_AGE = 60 * 60 * 24
 
 # Fields a `search` term is matched against: the name of the content and
 # who made it (the credited author and the username of whoever uploaded it).
@@ -170,6 +175,30 @@ def see_all(request, which=""):
     return render(request, COLLECTION_PAGE, ctx)
 
 
+def is_in_use(instance):
+    """Whether other content still references `instance`.
+
+    Mirrors the rule the profile page uses to hide the delete button, but
+    queries the relations directly instead of trusting the stored `in_use`
+    flags, which only signals keep up to date.
+    """
+    if isinstance(instance, Marker):
+        return instance.artworks.exists()
+    if isinstance(instance, Object):
+        # Mixed Reality exhibits link objects directly through a many-to-many
+        # field, which on_delete=PROTECT cannot guard.
+        return instance.artworks.exists() or instance.exhibits.exists()
+    if isinstance(instance, Sound):
+        return (
+            instance.artworks.exists()
+            or instance.ar_objects.exists()
+            or instance.exhibits.exists()
+        )
+    if isinstance(instance, Artwork):
+        return instance.exhibits.exists()
+    return False
+
+
 def delete_content(model, user, instance_id):
     qs = model.objects.filter(id=instance_id)
 
@@ -183,8 +212,41 @@ def delete_content(model, user, instance_id):
             has_permission = instance.owner == user.profile
 
         is_instance_same_type_of_model = isinstance(instance, model)
-        if is_instance_same_type_of_model and has_permission:
-            instance.delete()
+        if (
+            is_instance_same_type_of_model
+            and has_permission
+            and not is_in_use(instance)
+        ):
+            try:
+                instance.delete()
+            except ProtectedError:
+                # Became referenced after the check above; nothing was deleted.
+                pass
+
+
+def spritesheet_paths_from_request(request):
+    """Return the (spritesheet, metadata) paths sent with an object form.
+
+    The paths come back from the browser, so they are only trusted when the
+    token was signed by `convert_gif_to_spritesheet` for this same user and
+    both files still exist. Otherwise `relocate_files` could be pointed at
+    any file in storage and would move it into the user's object.
+    """
+    token = request.POST.get("spritesheet_token")
+    if not token:
+        return None
+    try:
+        data = signing.loads(
+            token, salt=SPRITESHEET_TOKEN_SALT, max_age=SPRITESHEET_TOKEN_MAX_AGE
+        )
+    except signing.BadSignature:
+        return None
+    if data.get("user") != request.user.pk:
+        return None
+    paths = (data["spritesheet"], data["metadata"])
+    if not all(default_storage.exists(path) for path in paths):
+        return None
+    return paths
 
 
 @login_required
@@ -243,7 +305,6 @@ def convert_gif_to_spritesheet(request):
     base_name = source_file.name.rsplit(".", 1)[0]
     spritesheet_name = base_name + "_spritesheet.png"
     metadata_name = base_name + "_spritesheet.json"
-    from django.core.files.storage import default_storage
 
     saved_spritesheet_path = default_storage.save(
         f"objects/spritesheets/{spritesheet_name}",
@@ -258,8 +319,14 @@ def convert_gif_to_spritesheet(request):
         request,
         "core/templates/spritesheet_result.jinja2",
         {
-            "spritesheet_path": saved_spritesheet_path,
-            "spritesheet_metadata_path": saved_metadata_path,
+            "spritesheet_token": signing.dumps(
+                {
+                    "user": request.user.pk,
+                    "spritesheet": saved_spritesheet_path,
+                    "metadata": saved_metadata_path,
+                },
+                salt=SPRITESHEET_TOKEN_SALT,
+            ),
             "preview_url": source_file.name,
         },
     )
@@ -276,11 +343,8 @@ def object_upload(request):
             obj.save()
 
             # Attach spritesheet if provided by HTMX conversion step
-            spritesheet_path = request.POST.get("spritesheet_path")
-            spritesheet_metadata_path = request.POST.get("spritesheet_metadata_path")
-            if spritesheet_path and spritesheet_metadata_path:
-                obj.spritesheet_file.name = spritesheet_path
-                obj.spritesheet_metadata.name = spritesheet_metadata_path
+            if spritesheet := spritesheet_paths_from_request(request):
+                obj.spritesheet_file.name, obj.spritesheet_metadata.name = spritesheet
 
             # Move all files to objects/<pk>/ folder
             obj.relocate_files()
@@ -426,11 +490,8 @@ def edit_object(request, pk):
             obj = form.save(commit=False)
 
             # Attach spritesheet if provided by HTMX conversion step
-            spritesheet_path = request.POST.get("spritesheet_path")
-            spritesheet_metadata_path = request.POST.get("spritesheet_metadata_path")
-            if spritesheet_path and spritesheet_metadata_path:
-                obj.spritesheet_file.name = spritesheet_path
-                obj.spritesheet_metadata.name = spritesheet_metadata_path
+            if spritesheet := spritesheet_paths_from_request(request):
+                obj.spritesheet_file.name, obj.spritesheet_metadata.name = spritesheet
             else:
                 # Clear spritesheet fields if not provided (source is no longer GIF)
                 obj.spritesheet_file = None
