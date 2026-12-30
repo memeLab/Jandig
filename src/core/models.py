@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pghistory
 from django.core.files.base import ContentFile as CF
-from django.db import models
+from django.db import models, transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.template.loader import render_to_string
@@ -70,9 +70,7 @@ class Sound(ContentMixin, models.Model):
     file = models.FileField(upload_to=sound_file_path)
     title = models.CharField(max_length=50, blank=False)
     author = models.CharField(max_length=60, blank=False)
-    owner = models.ForeignKey(
-        Profile, on_delete=models.DO_NOTHING, related_name="sounds"
-    )
+    owner = models.ForeignKey(Profile, on_delete=models.PROTECT, related_name="sounds")
     # Save the file size of the sound, so we avoid making requests to S3 / RustFS to check for it.
     file_size = models.IntegerField(default=0)
     file_name_original = models.CharField(max_length=255)
@@ -132,9 +130,7 @@ class ExhibitTypes(models.TextChoices):
 
 @pghistory.track()
 class Marker(ContentMixin, models.Model):
-    owner = models.ForeignKey(
-        Profile, on_delete=models.DO_NOTHING, related_name="markers"
-    )
+    owner = models.ForeignKey(Profile, on_delete=models.PROTECT, related_name="markers")
     source = models.ImageField(upload_to="markers/")
     marker_img = models.ImageField(upload_to="markers/", blank=True)
     print_img = models.ImageField(upload_to="markers/", blank=True)
@@ -220,11 +216,11 @@ def object_spritesheet_metadata_path(instance, filename):
 @pghistory.track()
 class Object(ContentMixin, models.Model):
     owner = models.ForeignKey(
-        Profile, on_delete=models.DO_NOTHING, related_name="ar_objects"
+        Profile, on_delete=models.PROTECT, related_name="ar_objects"
     )
     sound = models.ForeignKey(
         Sound,
-        on_delete=models.DO_NOTHING,
+        on_delete=models.PROTECT,
         related_name="ar_objects",
         null=True,
         blank=True,
@@ -408,17 +404,17 @@ class Object(ContentMixin, models.Model):
 @pghistory.track()
 class Artwork(ContentMixin, models.Model):
     author = models.ForeignKey(
-        Profile, on_delete=models.DO_NOTHING, related_name="artworks"
+        Profile, on_delete=models.PROTECT, related_name="artworks"
     )
     marker = models.ForeignKey(
-        Marker, on_delete=models.DO_NOTHING, related_name="artworks"
+        Marker, on_delete=models.PROTECT, related_name="artworks"
     )
     augmented = models.ForeignKey(
-        Object, on_delete=models.DO_NOTHING, related_name="artworks"
+        Object, on_delete=models.PROTECT, related_name="artworks"
     )
     sound = models.ForeignKey(
         Sound,
-        on_delete=models.DO_NOTHING,
+        on_delete=models.PROTECT,
         related_name="artworks",
         null=True,
         blank=True,
@@ -459,7 +455,7 @@ class Artwork(ContentMixin, models.Model):
 @pghistory.track()
 class Exhibit(ContentMixin, models.Model):
     owner = models.ForeignKey(
-        Profile, on_delete=models.DO_NOTHING, related_name="exhibits"
+        Profile, on_delete=models.PROTECT, related_name="exhibits"
     )
     name = models.CharField(unique=True, max_length=50)
     slug = models.SlugField(unique=True, max_length=50)
@@ -515,6 +511,12 @@ class Exhibit(ContentMixin, models.Model):
 @receiver(post_delete, sender=Marker)
 @receiver(post_delete, sender=Sound)
 def remove_source_file(sender, instance, **kwargs):
+    # Wait for the commit: if the delete is rolled back, the row comes back and
+    # must still find its files.
+    transaction.on_commit(lambda: _remove_content_files(instance))
+
+
+def _remove_content_files(instance):
     if isinstance(instance, Marker):
         delete_marker_files(instance)
     if isinstance(instance, Object):

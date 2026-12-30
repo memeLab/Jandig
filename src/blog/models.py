@@ -54,7 +54,7 @@ class Post(models.Model):
     )
     author = models.ForeignKey(
         Profile,
-        on_delete=models.DO_NOTHING,
+        on_delete=models.SET_NULL,
         related_name="posts",
         null=True,
         blank=True,
