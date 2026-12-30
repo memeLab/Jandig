@@ -55,4 +55,4 @@ document.addEventListener("DOMContentLoaded", markPickedItems);
 // Pagination and search swap in new items that need their highlight. Wait for
 // the settle step, because HTMX resets the attributes of items whose id was
 // already on the page, and that would drop the class again.
-document.addEventListener("htmx:afterSettle", markPickedItems);
+document.addEventListener("htmx:after:settle", markPickedItems);

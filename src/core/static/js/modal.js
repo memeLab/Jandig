@@ -30,9 +30,11 @@ document.addEventListener("click", function (event) {
     }
 });
 
-document.addEventListener("htmx:afterSwap", function (event) {
-    const dialog = event.detail.target;
-    if (dialog.matches("dialog[data-htmx-modal]") && !dialog.open) {
+document.addEventListener("htmx:after:swap", function (event) {
+    const dialog = event.detail.ctx.target;
+    // after:swap also fires when nothing was swapped (e.g. a 4xx/5xx kept out by
+    // htmx's noSwap config), so only open once the dialog actually has content
+    if (dialog.matches("dialog[data-htmx-modal]") && !dialog.open && dialog.childElementCount > 0) {
         dialog.showModal();
     }
 });

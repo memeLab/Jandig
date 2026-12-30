@@ -21,9 +21,9 @@
             }
         }
         </script>
-        <script src="https://unpkg.com/htmx.org@2.0.4"
-                integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+"
-                crossorigin="anonymous"></script>
+        {# htmx 4 swaps 4xx/5xx responses by default; keep htmx 2's behaviour so error bodies (e.g. JSON) never land in the page #}
+        <meta name="htmx-config" content='{"noSwap": [204, 304, "4xx", "5xx"]}'>
+        <script src="{{ static('libs/htmx-4.0.2.min.js') }}"></script>
         <link rel="stylesheet" href="{{ static('css/reset.css') }}">
         <link rel="stylesheet" href="{{ static('css/home.css') }}">
         <link rel="stylesheet" href="{{ static ('css/header.css') }}">

@@ -171,11 +171,13 @@
             }
 
             // Listen for HTMX spritesheet conversion lifecycle
-            document.getElementById('spritesheet-result').addEventListener('htmx:beforeRequest', function() {
+            document.getElementById('spritesheet-result').addEventListener('htmx:before:request', function() {
                 spritesheetProcessing = true;
                 updateSubmitState();
             });
-            document.getElementById('spritesheet-result').addEventListener('htmx:afterRequest', function() {
+            // finally:request also fires on network errors and timeouts, unlike after:request,
+            // so the submit button can't get stuck disabled
+            document.getElementById('spritesheet-result').addEventListener('htmx:finally:request', function() {
                 spritesheetProcessing = false;
                 updateSubmitState();
 

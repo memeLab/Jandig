@@ -23,4 +23,4 @@ function update_page_buttons() {
 }
 
 document.addEventListener("DOMContentLoaded", update_page_buttons);
-document.addEventListener("htmx:afterSwap", update_page_buttons);
+document.addEventListener("htmx:after:swap", update_page_buttons);

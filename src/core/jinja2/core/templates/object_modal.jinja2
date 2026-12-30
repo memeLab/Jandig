@@ -48,13 +48,13 @@
                         // or when HTMX swaps other content into it (e.g. the back button)
                         var dialog = container.closest('dialog');
                         function cleanup(evt) {
-                            if (evt.type === 'htmx:beforeSwap' && evt.detail.target !== dialog) return;
+                            if (evt.type === 'htmx:before:swap' && evt.detail.ctx.target !== dialog) return;
                             viewer.dispose();
                             dialog.removeEventListener('close', cleanup);
-                            document.body.removeEventListener('htmx:beforeSwap', cleanup);
+                            document.body.removeEventListener('htmx:before:swap', cleanup);
                         }
                         dialog.addEventListener('close', cleanup);
-                        document.body.addEventListener('htmx:beforeSwap', cleanup);
+                        document.body.addEventListener('htmx:before:swap', cleanup);
                     }
 
                     if (window.GLBViewer) {
