@@ -7,9 +7,8 @@
     <link rel="stylesheet" href="{{ static('css/tooltip.css') }}">
     <link rel="stylesheet" href="{{ static('css/exhibit-detail.css') }}">
     <script src="{{ static('js/repository-pagination.js') }}"></script>
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.css" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.js"></script>
+    <script src="{{ static('js/modal.js') }}"></script>
+    <script src="{{ static('js/item-picker.js') }}"></script>
 {% endblock %}
 {% block content %}
     <section class="create-artwork container">
@@ -31,32 +30,39 @@
                 </p>
             </div>
             <h2>{{ _("Select the content") }}</h2>
-            <button id="select-marker" class="select-btn" type="button">{{ _("Select Marker") }}</button>
+            <button id="select-marker"
+                    class="select-btn"
+                    type="button"
+                    data-opens-modal="marker-modal">{{ _("Select Marker") }}</button>
             <input id="id_selected_marker"
                    type="hidden"
                    name="selected_marker"
-                   onchange="validateSubmit()"
                    {% if selected_marker %}value="{{ selected_marker }}"{% endif %}>
             {{ form.visible_fields()[4] .errors }}
-            <button id="select-object" class="select-btn" type="button">{{ _("Select Object") }}</button>
+            <button id="select-object"
+                    class="select-btn"
+                    type="button"
+                    data-opens-modal="object-modal">{{ _("Select Object") }}</button>
             <input id="id_selected_object"
                    type="hidden"
                    name="selected_object"
-                   onchange="validateSubmit()"
                    {% if selected_object %}value="{{ selected_object }}"{% endif %}>
             {{ form.visible_fields()[5] .errors }}
             {# Disabled Section of Sounds in Artworks #}
             {# Even though it is supported by our models, users are confused on uploads of sounds to artworks, we are disabling #}
             {# <h2>{{ _('Select a Sound') }}</h2>
-            <button id="select-sound" class="select-btn" type="button">
+            <button id="select-sound" class="select-btn" type="button" data-opens-modal="sound-modal">
                         {{ _('Select a Sound') }}
             </button>
             <input id="id_selected_sound" type="hidden" name="selected_sound" onchange="validateSubmit()" {% if selected_sound %} value="{{ selected_sound }}" {% endif %}>
 {{ form.visible_fields()[5].errors }} #}
-            <div id="form-modal" class="modal">
-                <div id="marker-modal" class="tab">
+            <dialog id="marker-modal"
+                    class="selection-modal"
+                    data-picker-input="#id_selected_marker">
+                <div class="selection-modal-body">
                     <div class="modal-nav-header">
-                        <button class="modal-nav-btn"
+                        <button type="button"
+                                class="modal-nav-btn"
                                 id="previous-button-marker"
                                 hx-get="/elements/"
                                 hx-vals='js:{page: next_page("marker", -1), element_type: "marker"}'
@@ -67,7 +73,8 @@
                             <
                         </button>
                         <h4 class="modal-title">{{ _("Select Marker") }}</h4>
-                        <button class="modal-nav-btn"
+                        <button type="button"
+                                class="modal-nav-btn"
                                 id="next-button-marker"
                                 hx-get="/elements/"
                                 hx-vals='js:{page: next_page("marker", 1), element_type: "marker"}'
@@ -93,16 +100,16 @@
                     {% with repository_list = marker_list, element_type = "marker", htmx="false", page_number=1, num_pages=total_marker_pages %}
                         {% include "core/components/item-list.jinja2" %}
                     {% endwith %}
-                    <a type="button"
-                       type="button"
-                       href="#close-modal"
-                       rel="modal:close"
-                       class="button select-btn next-btn"
-                       onclick="validateSubmit()">{{ _("Okay") }}</a>
+                    <button type="button" class="button select-btn next-btn" data-close-modal>{{ _("Okay") }}</button>
                 </div>
-                <div id="object-modal" class="tab">
+            </dialog>
+            <dialog id="object-modal"
+                    class="selection-modal"
+                    data-picker-input="#id_selected_object">
+                <div class="selection-modal-body">
                     <div class="modal-nav-header">
-                        <button class="modal-nav-btn"
+                        <button type="button"
+                                class="modal-nav-btn"
                                 id="previous-button-object"
                                 hx-get="/elements/"
                                 hx-vals='js:{page: next_page("object", -1), element_type: "object", exclude_glb: true}'
@@ -113,7 +120,8 @@
                             <
                         </button>
                         <h4 class="modal-title">{{ _("Select Object") }}</h4>
-                        <button class="modal-nav-btn"
+                        <button type="button"
+                                class="modal-nav-btn"
                                 id="next-button-object"
                                 hx-get="/elements/"
                                 hx-vals='js:{page: next_page("object", 1), element_type: "object", exclude_glb: true}'
@@ -139,20 +147,20 @@
                     {% with repository_list = object_list, element_type = "object", htmx="false", page_number=1, num_pages=total_object_pages %}
                         {% include "core/components/item-list.jinja2" %}
                     {% endwith %}
-                    <a type="button"
-                       type="button"
-                       href="#close-modal"
-                       rel="modal:close"
-                       class="button select-btn next-btn"
-                       onclick="validateSubmit()">{{ _("Okay") }}</a>
+                    <button type="button" class="button select-btn next-btn" data-close-modal>{{ _("Okay") }}</button>
                 </div>
-                <div id="sound-modal" class="tab">
+            </dialog>
+            <dialog id="sound-modal"
+                    class="selection-modal"
+                    data-picker-input="#id_selected_sound">
+                <div class="selection-modal-body">
                     <h4 class="modal-title">{{ _("Select Sound") }}</h4>
                     <div id="navigation-buttons"
                          style="display: flex;
                                 justify-content: space-between;
                                 margin-bottom: 15px">
-                        <button style="width:2.5em;
+                        <button type="button"
+                                style="width:2.5em;
                                        font-size: larger;
                                        margin:0"
                                 id="previous-button-sound"
@@ -163,7 +171,8 @@
                                 disabled="disabled">
                             <
                         </button>
-                        <button style="width:2.5em;
+                        <button type="button"
+                                style="width:2.5em;
                                        font-size: larger;
                                        margin:0"
                                 id="next-button-sound"
@@ -175,14 +184,9 @@
                     {% with repository_list = sound_list, element_type="sound", htmx="false", page_number=1, num_pages=total_sound_pages %}
                         {% include "core/components/item-list.jinja2" %}
                     {% endwith %}
-                    <a type="button"
-                       type="button"
-                       href="#close-modal"
-                       rel="modal:close"
-                       class="button select-btn next-btn"
-                       onclick="validateSubmit()">{{ _("Okay") }}</a>
+                    <button type="button" class="button select-btn next-btn" data-close-modal>{{ _("Okay") }}</button>
                 </div>
-            </div>
+            </dialog>
             <h2>{{ _("Position the content") }}</h2>
             <div id="edit_object_attributes">
                 <h3 id="scaleTitle">
@@ -272,84 +276,15 @@
             }
 
             // Validate submit button based on selected marker and object
+            const markerInput = document.getElementById("id_selected_marker");
+            const objectInput = document.getElementById("id_selected_object");
+            const submitButton = document.querySelector('form[name="creation-form"] input[type="submit"]');
             function validateSubmit() {
-                let selected_marker = $("#id_selected_marker");
-                let selected_object = $("#id_selected_object");
-                
-                if(selected_object[0].value && selected_marker[0].value){
-                    $('input[type="submit"]').prop('disabled', false);
-                }else{
-                    $('input[type="submit"]').prop('disabled', true);
-                }
+                submitButton.disabled = !(markerInput.value && objectInput.value);
             }
+            markerInput.addEventListener("change", validateSubmit);
+            objectInput.addEventListener("change", validateSubmit);
             validateSubmit();
-
-            // Deal with modal tabs visibility
-            function showTab(tabNumber){
-                let tabs = $('.tab');
-                tabs.hide();
-                $('#' + tabs[tabNumber].id).show();
-            }
-
-            $('#select-marker').click(function(){
-                $('#form-modal').modal({showClose: false});
-                showTab(0);
-            })
-
-            $('#select-object').click(function(){
-                $('#form-modal').modal({showClose: false})
-                showTab(1);
-            })
-            $('#select-sound').click(function(){
-                $('#form-modal').modal({showClose: false})
-                showTab(2);
-            })
-            document.body.addEventListener("htmx:afterSwap", function(evt){
-                update_selected_items();
-                enable_selection();
-            });
-            selected_marker = "{{ selected_marker|default('', true) }}";
-            selected_object = "{{ selected_object|default('', true) }}";
-            selected_sound = "{{ selected_sound|default('', true) }}";
-
-            function update_selected_items(){
-                id_marker = "#marker-" + selected_marker;
-                $('#existent-marker > input').val(selected_marker);
-                $(id_marker).css("border-bottom","3px solid #05f7ae");
-
-                id_object = "#object-" + selected_object;
-                $('#existent-object > input').val(selected_object);
-                $(id_object).css("border-bottom","3px solid #05f7ae");
-
-                id_sound = "#sound-" + selected_sound;
-                $('#existent-sound > input').val(selected_sound);
-                $(id_sound).css("border-bottom","3px solid #05f7ae");
-            }
-            update_selected_items();
-
-            function enable_selection(){
-                $('.repository-item').click(function(){
-                    let elementId = $(this).attr('id');
-                    let sectionId = $(this).parent().attr('id');
-
-                    // reset background
-                    $(this).parent().children().css('border-bottom', 'none')
-                    $(this).css("border-bottom","3px solid #05f7ae");
-                    id = elementId.split("-")[1];
-                    if(sectionId == 'repo-marker'){
-                        $('#id_selected_marker').val(id);
-                        selected_marker = id;
-                    }else if(sectionId == 'repo-object'){
-                        $('#id_selected_object').val(id);
-                        selected_object = id;
-                    }else{
-                        $('#id_selected_sound').val(id);
-                        selected_sound = id;
-                    }
-            });
-            }
-            enable_selection();
-            
         </script>
     </section>
 {% endblock %}

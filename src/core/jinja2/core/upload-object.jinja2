@@ -3,9 +3,9 @@
     <link rel="stylesheet" href="{{ static('css/warning.css') }}">
     <link rel="stylesheet" href="{{ static ('css/upload.css') }}">
     <link rel="stylesheet" href="{{ static ('css/marker-creation.css') }}">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.js"></script>
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.css" />
+    <script src="{{ static('js/modal.js') }}"></script>
+    <script src="{{ static('js/item-picker.js') }}"></script>
+    <script src="{{ static('js/form-helpers.js') }}"></script>
 {% endblock %}
 {% block content %}
     <section class="upload container">
@@ -41,11 +41,13 @@
                               style="font-size: small">{{ _("Processing GIF...") }}</span>
                         <div id="content-box"></div>
                         <h3>{{ _("Choose a Sound") }}</h3>
-                        <button id="select-sound" class="select-btn" type="button">{{ _("Select a Sound") }}</button>
+                        <button id="select-sound"
+                                class="select-btn"
+                                type="button"
+                                data-opens-modal="sound-modal">{{ _("Select a Sound") }}</button>
                         <input id="id_selected_sound"
                                type="hidden"
                                name="selected_sound"
-                               onchange="validateSubmit()"
                                {% if selected_sound %}value="{{ selected_sound }}"{% endif %}>
                         {{ form.visible_fields()[5] .errors }}
                         <h3>{{ _("Choose Audio Description") }}</h3>
@@ -60,7 +62,12 @@
                         </div>
                         {{ form.visible_fields()[4] .errors }}
                         <p class="form-options">
-                            <input id="author-chk" type="checkbox" name="author" value="1">
+                            <input id="author-chk"
+                                   type="checkbox"
+                                   name="author"
+                                   value="1"
+                                   data-fills="#author-field > input"
+                                   data-fill-value="{{ request.user.username }}">
                             <label for="author-chk">{{ _("I'm this Object author") }}</label>
                         </p>
                         <p class="upload-field" id="author-field">
@@ -83,13 +90,17 @@
                                 </label>
                             </p>
                         </div>
-                        <div id="form-modal" class="tab">
+                        <dialog id="sound-modal"
+                                class="selection-modal"
+                                data-picker-input="#id_selected_sound">
+                            <div class="selection-modal-body">
                             <h4 class="modal-title">{{ _("Select Sound") }}</h4>
                             <div id="navigation-buttons"
                                  style="display: flex;
                                         justify-content: space-between;
                                         margin-bottom: 15px">
-                                <button style="width:2.5em;
+                                <button type="button"
+                                        style="width:2.5em;
                                                font-size: larger;
                                                margin:0"
                                         id="previous-button-sound"
@@ -100,7 +111,8 @@
                                         disabled="disabled">
                                     <
                                 </button>
-                                <button style="width:2.5em;
+                                <button type="button"
+                                        style="width:2.5em;
                                                font-size: larger;
                                                margin:0"
                                         id="next-button-sound"
@@ -112,13 +124,9 @@
                             {% with repository_list = sounds, element_type="sound", htmx="false" %}
                                 {% include "core/components/item-list.jinja2" %}
                             {% endwith %}
-                            <a type="button"
-                               type="button"
-                               href="#close-modal"
-                               rel="modal:close"
-                               class="button select-btn next-btn"
-                               onclick="validateSubmit()">{{ _("Okay") }}</a>
-                        </div>
+                            <button type="button" class="button select-btn next-btn" data-close-modal>{{ _("Okay") }}</button>
+                            </div>
+                        </dialog>
                         <input id="submit-btn"
                                class="submit-btn"
                                type="submit"
@@ -128,41 +136,6 @@
                 </div>
             </section>
             <script>
-            // modal events
-            $('#select-sound').click(function(){
-                currentTab = 0;
-                $('#form-modal').modal({showClose: false});
-                showTab(currentTab);
-            })
-            function showTab(tabNumber){
-                let tabs = $('.tab');
-                tabs.hide();
-                $('#' + tabs[tabNumber].id).show();
-            }
-            selected_sound = "{{ selected_sound | default('', true) }}";
-            function update_selected_items(){
-
-                id_sound = "#sound-" + selected_sound;
-                $('#existent-sound > input').val(selected_sound);
-                $(id_sound).css("border-bottom","3px solid #05f7ae");
-            }
-            update_selected_items();
-
-            function enable_selection(){
-                $('.repository-item').click(function(){
-                    let elementId = $(this).attr('id');
-                    let sectionId = $(this).parent().attr('id');
-
-                    // reset background
-                    $(this).parent().children().css('border-bottom', 'none')
-                    $(this).css("border-bottom","3px solid #05f7ae");
-                    id = elementId.split("-")[1];
-                    $('#id_selected_sound').val(id);
-                    selected_sound = id;
-            });
-            }
-            enable_selection();
-
             page_sound = 1;
             function get_page_sound(increment) {
                 actual_page = page_sound + increment;
@@ -193,8 +166,8 @@
             var spritesheetProcessing = false;
 
             function updateSubmitState() {
-                var agreementChecked = $('#agreement-chk').prop('checked');
-                $('#submit-btn').prop('disabled', !agreementChecked || spritesheetProcessing);
+                var agreementChecked = document.getElementById('agreement-chk').checked;
+                document.getElementById('submit-btn').disabled = !agreementChecked || spritesheetProcessing;
             }
 
             // Listen for HTMX spritesheet conversion lifecycle
@@ -211,126 +184,84 @@
                 if (sourceInput && sourceInput.files.length > 0) {
                     var file = sourceInput.files[0];
                     if (file.type === 'image/gif') {
-                        var reader = new FileReader();
-                        reader.onloadend = function() {
-                            document.getElementById('content-box').innerHTML = '';
-                            var img = document.createElement('img');
-                            img.src = reader.result;
-                            img.id = 'img-preview';
-                            document.getElementById('content-box').appendChild(img);
-                        };
-                        reader.readAsDataURL(file);
+                        showFilePreview(document.getElementById('content-box'), file, 'img', 'img-preview');
                     }
                 }
             });
 
-            $('#agreement-chk').click(function(){
-                updateSubmitState();
-            });
+            document.getElementById('agreement-chk').addEventListener('change', updateSubmitState);
 
-            $('#author-chk').click(function(){
-                if($(this).prop('checked') == true){
-                    let user = "{{ request.user.username }}";
-                    $('#author-field > input').val(user);
-                    $('#author-field > input').prop('readonly', true);
-                }else{
-                    $('#author-field > input').prop('readonly', false);
-                    $('#author-field > input').val("");
+            document.getElementById("id_source").addEventListener("change", function(e) {
+                var file = e.target.files[0];
+                if (!file) {
+                    return;
                 }
-            });
+                var contentBox = document.getElementById("content-box");
 
-            $("#id_source").change(
-                function(e) {
-                    var file = e.originalEvent.srcElement.files[0];
-                    var image_preview = null;
-                    var previewAndLoadFile = null;
+                if (file.type === "video/mp4" || file.type === "video/webm") {
+                    showFilePreview(contentBox, file, "video", "img-preview");
+                } else if (file.type === "image/gif") {
+                    // GIF preview is deferred until spritesheet processing completes
+                    contentBox.replaceChildren();
+                } else if (file.type.includes("image/")) {
+                    showFilePreview(contentBox, file, "img", "img-preview");
+                // file.type for GLB files is none
+                } else if (file.name.endsWith(".glb")) {
+                    document.getElementById("content-box").innerHTML = "";
+
+                    // Warn the user about GLB file limitations
+                    blockquote = document.createElement("div");
+                    blockquote.className = "warning-box";
+                    blockquote_title = document.createElement("span");
+                    blockquote_title.className = "warning-icon";
+                    blockquote_title.innerHTML = "⚠";
+                    blockquote_text = document.createElement("p");
+                    blockquote_text.className = "warning-text";
+                    blockquote_text.innerHTML = "{{ _("GLB files are only supported in MR (Meta Quest 3) exhibits. They cannot be used in AR exhibits or Artworks yet.") }}";
+                    blockquote.appendChild(blockquote_title);
+                    blockquote.appendChild(blockquote_text);
                     
-                    if (file.type === "video/mp4" || file.type === "video/webm") {
-                        image_preview = document.createElement("video");
-                        document.getElementById("content-box").innerHTML = "";
-                        previewAndLoadFile = function() {
-                            image_preview.src = reader.result;
-                            image_preview.id = "img-preview";
-                            image_preview.controls = "controls";
-                            image_preview.autoplay = "autoplay";
-                            image_preview.muted = "muted";
-                            document.getElementById("content-box").appendChild(image_preview);
-                        }
-                    } else if(file.type === "image/gif") {
-                        // GIF preview is deferred until spritesheet processing completes
-                        document.getElementById("content-box").innerHTML = "";
-                    } else if(file.type.includes("image/")) {
-                        document.getElementById("content-box").innerHTML = "";
-                        image_preview = document.createElement("img");
-                        previewAndLoadFile = function() {
-                            image_preview.src = reader.result;
-                            image_preview.id = "img-preview";
-                            document.getElementById("content-box").appendChild(image_preview);
-                        }
-                    // file.type for GLB files is none
-                    } else if(file.name.endsWith(".glb")) {
-                        document.getElementById("content-box").innerHTML = "";
+                    
+                    // Add controls info to 3d viewer
+                    const controlsInfo = document.createElement("div");
+                    controlsInfo.className = "controls-info";
+                    controlsInfo.style.cssText = "margin: 10px 0; padding: 10px; background: #e8f4fd; border-radius: 5px; font-size: 14px;";
+                    controlsInfo.innerHTML = "<strong>3D Controls:</strong> Left click + drag to rotate, Right click + drag to pan, Scroll to zoom";
+                    document.getElementById("content-box").appendChild(controlsInfo);
 
-                        // Warn the user about GLB file limitations
-                        blockquote = document.createElement("div");
-                        blockquote.className = "warning-box";
-                        blockquote_title = document.createElement("span");
-                        blockquote_title.className = "warning-icon";
-                        blockquote_title.innerHTML = "⚠";
-                        blockquote_text = document.createElement("p");
-                        blockquote_text.className = "warning-text";
-                        blockquote_text.innerHTML = "{{ _("GLB files are only supported in MR (Meta Quest 3) exhibits. They cannot be used in AR exhibits or Artworks yet.") }}";
-                        blockquote.appendChild(blockquote_title);
-                        blockquote.appendChild(blockquote_text);
-                        
-                        
-                        // Add controls info to 3d viewer
-                        const controlsInfo = document.createElement("div");
-                        controlsInfo.className = "controls-info";
-                        controlsInfo.style.cssText = "margin: 10px 0; padding: 10px; background: #e8f4fd; border-radius: 5px; font-size: 14px;";
-                        controlsInfo.innerHTML = "<strong>3D Controls:</strong> Left click + drag to rotate, Right click + drag to pan, Scroll to zoom";
-                        document.getElementById("content-box").appendChild(controlsInfo);
+                    // Create container for 3D viewer
+                    var viewerContainer = document.createElement("div");
+                    viewerContainer.style.cssText = "width: 600px; height: 600px; max-width: 100%; margin: 0 auto;";
+                    document.getElementById("content-box").appendChild(viewerContainer);
+                    document.getElementById("content-box").appendChild(blockquote);
 
-                        // Create container for 3D viewer
-                        var viewerContainer = document.createElement("div");
-                        viewerContainer.style.cssText = "width: 600px; height: 600px; max-width: 100%; margin: 0 auto;";
-                        document.getElementById("content-box").appendChild(viewerContainer);
-                        document.getElementById("content-box").appendChild(blockquote);
-
-                        (window.GLBViewer
-                            ? Promise.resolve(window.GLBViewer)
-                            : import("{{ static('js/glb-viewer.js') }}").then(function(m) { window.GLBViewer = m.GLBViewer; return m.GLBViewer; })
-                        ).then(function(GLBViewer) {
-                            GLBViewer.init(viewerContainer, URL.createObjectURL(file), {
-                                onAnimationsFound: function(count) {
-                                    const animationInfo = document.createElement("div");
-                                    animationInfo.style.cssText = "margin: 10px 0; padding: 10px; background: #d4edda; border-radius: 5px; font-size: 14px;";
-                                    animationInfo.innerHTML = `<strong>Animations:</strong> ${count} animation(s) found and playing`;
-                                    document.getElementById("content-box").appendChild(animationInfo);
-                                },
-                                onThumbnailReady: function(renderer, scene, camera) {
-                                    generateThumbnail(renderer, scene, camera);
-                                },
-                                onError: function(error) {
-                                    console.error('Error loading GLB file:', error);
-                                }
-                            });
+                    (window.GLBViewer
+                        ? Promise.resolve(window.GLBViewer)
+                        : import("{{ static('js/glb-viewer.js') }}").then(function(m) { window.GLBViewer = m.GLBViewer; return m.GLBViewer; })
+                    ).then(function(GLBViewer) {
+                        GLBViewer.init(viewerContainer, URL.createObjectURL(file), {
+                            onAnimationsFound: function(count) {
+                                const animationInfo = document.createElement("div");
+                                animationInfo.style.cssText = "margin: 10px 0; padding: 10px; background: #d4edda; border-radius: 5px; font-size: 14px;";
+                                animationInfo.innerHTML = `<strong>Animations:</strong> ${count} animation(s) found and playing`;
+                                document.getElementById("content-box").appendChild(animationInfo);
+                            },
+                            onThumbnailReady: function(renderer, scene, camera) {
+                                generateThumbnail(renderer, scene, camera);
+                            },
+                            onError: function(error) {
+                                console.error('Error loading GLB file:', error);
+                            }
                         });
-                    } else {
-                        console.log("Invalid file type: " + file.type);
-                        alert("{{ _("Invalid file type! Only image, video or GLB files are accepted.") }}")
-                        
-                        document.getElementById("id_source").value = "";
-
-                        if (document.querySelector('#img-preview'))
-                            document.querySelector('#img-preview').remove();
-                    }
-
-                    var reader = new FileReader();
-                    reader.onloadend = previewAndLoadFile;
-                    reader.readAsDataURL(file);
+                    });
+                } else {
+                    console.log("Invalid file type: " + file.type);
+                    alert("{{ _("Invalid file type! Only image, video or GLB files are accepted.") }}")
+                    
+                    e.target.value = "";
+                    contentBox.replaceChildren();
                 }
-            );
+            });
 
 
             // Function to generate thumbnail from canvas

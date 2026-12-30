@@ -1,18 +1,35 @@
-.modal.modal {
-    border-radius: 0;
+.selection-modal {
     width: 100%;
     max-width: 800px;
-    text-align: center;
-    padding: 3%;
-    padding-top: 0;
+    padding: 0;
+    border: none;
+    overflow: hidden;
+    box-shadow: 0 0 10px #000;
 }
 
-.modal.modal .repository-item {
+.selection-modal::backdrop {
+    background-color: rgba(0, 0, 0, 0.75);
+}
+
+/* Scrolls instead of the dialog, so scrollbar clicks never count as backdrop clicks */
+.selection-modal-body {
+    max-height: calc(100vh - 4em);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 0 3% 3%;
+    text-align: center;
+}
+
+.selection-modal .repository-item {
     flex: 0 1 calc(20% - 16px);
 }
 
-.modal.modal #repo-artwork .repository-item {
+.selection-modal #repo-artwork .repository-item {
     flex: 0 1 calc(50% - 10px);
+}
+
+.selection-modal .repository-item.selected {
+    border-bottom: 3px solid #05f7ae;
 }
 
 .form-options{
@@ -29,10 +46,6 @@
 
 .gallery-title{
     font-size: 11px;
-}
-
-.tab {
-    display: none;
 }
 
 .modal-nav-header {

@@ -5,75 +5,64 @@ function closeAllMenus() {
     });
 }
 
-function createOverlay() {
-    const overlay = document.createElement("div");
-    overlay.className = "action-modal-overlay";
-    overlay.addEventListener("click", function (e) {
-        if (e.target === overlay) {
-            destroyOverlay(overlay);
+// buttons: [{label, className, onClick}]; the dialog closes after any button
+function showActionModal(message, buttons) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "action-modal";
+    dialog.innerHTML =
+        '<div class="action-modal-box"><p></p><div class="action-modal-buttons"></div></div>';
+    dialog.querySelector("p").textContent = message;
+    const buttonRow = dialog.querySelector(".action-modal-buttons");
+    buttons.forEach(function (button) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = "action-modal-btn " + button.className;
+        element.textContent = button.label;
+        element.addEventListener("click", function () {
+            dialog.close();
+            if (button.onClick) {
+                button.onClick();
+            }
+        });
+        buttonRow.appendChild(element);
+    });
+    // The box fills the dialog, so a click on the dialog itself is on the backdrop
+    dialog.addEventListener("click", function (e) {
+        if (e.target === dialog) {
+            dialog.close();
         }
     });
-    document.body.appendChild(overlay);
-    // Force reflow then show
-    overlay.offsetHeight;
-    overlay.classList.add("visible");
-    return overlay;
-}
-
-function destroyOverlay(overlay) {
-    overlay.classList.remove("visible");
-    setTimeout(function () {
-        overlay.remove();
-    }, 200);
+    dialog.addEventListener("close", function () {
+        dialog.remove();
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
 }
 
 function showInfoModal(reason) {
-    const overlay = createOverlay();
-    const box = document.createElement("div");
-    box.className = "action-modal-box";
-    box.innerHTML =
-        '<p>' + escapeHtml(reason) + '</p>' +
-        '<div class="action-modal-buttons">' +
-        '<button class="action-modal-btn action-modal-btn-ok">OK</button>' +
-        '</div>';
-    overlay.appendChild(box);
-    box.querySelector(".action-modal-btn-ok").addEventListener("click", function () {
-        destroyOverlay(overlay);
-    });
+    showActionModal(reason, [{ label: "OK", className: "action-modal-btn-ok" }]);
 }
 
 function showConfirmModal(message, form) {
-    const overlay = createOverlay();
-    const box = document.createElement("div");
-    box.className = "action-modal-box";
-    box.innerHTML =
-        '<p>' + escapeHtml(message) + '</p>' +
-        '<div class="action-modal-buttons">' +
-        '<button class="action-modal-btn action-modal-btn-cancel">Cancel</button>' +
-        '<button class="action-modal-btn action-modal-btn-confirm">Delete</button>' +
-        '</div>';
-    overlay.appendChild(box);
-    box.querySelector(".action-modal-btn-cancel").addEventListener("click", function () {
-        destroyOverlay(overlay);
-    });
-    box.querySelector(".action-modal-btn-confirm").addEventListener("click", function () {
-        form.submit();
-    });
-}
-
-function escapeHtml(str) {
-    const div = document.createElement("div");
-    div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
+    showActionModal(message, [
+        { label: "Cancel", className: "action-modal-btn-cancel" },
+        {
+            label: "Delete",
+            className: "action-modal-btn-confirm",
+            onClick: function () {
+                form.submit();
+            },
+        },
+    ]);
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-    // Use capturing phase so this fires BEFORE htmx/jQuery handlers on parent elements
+    // Use capturing phase so this fires BEFORE the htmx and modal handlers on parent elements
     document.addEventListener("click", function (e) {
         const menuContainer = e.target.closest(".action-menu-container");
 
         // Any click inside the menu container: stop propagation to prevent
-        // parent handlers (HTMX modal trigger, jQuery toggleModal) from firing
+        // parent handlers (the item's HTMX modal trigger) from firing
         if (menuContainer) {
             e.stopPropagation();
 

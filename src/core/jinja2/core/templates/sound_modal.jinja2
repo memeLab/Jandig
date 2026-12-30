@@ -1,10 +1,10 @@
 <div class="modal-container">
     <div class="modal-content">
         <div id="modal-header">
-            <button id="close-modal"
-                    onclick="document.querySelector('#modal').classList.toggle('show-modal');">x</button>
+            <button id="close-modal" type="button" data-close-modal>x</button>
             {% if go_back_url %}
                 <button id="back-modal"
+                        type="button"
                         hx-get="{{ go_back_url }}"
                         hx-target="#modal"
                         hx-trigger="click">

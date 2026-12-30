@@ -1,8 +1,7 @@
 <div class="modal-container">
     <div class="modal-content">
         <div id="modal-header">
-            <button id="close-modal"
-                    onclick="document.querySelector('#modal').classList.toggle('show-modal');">x</button>
+            <button id="close-modal" type="button" data-close-modal>x</button>
             <h1 id="modal-title">{{ artwork.title }}</h1>
         </div>
         {% if artwork.description %}

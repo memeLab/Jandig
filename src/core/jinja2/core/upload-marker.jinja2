@@ -1,6 +1,7 @@
 {% extends "/core/home.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static ('css/upload.css') }}">
+    <script src="{{ static('js/form-helpers.js') }}"></script>
 {% endblock %}
 {% block content %}
     <section class="upload container">
@@ -54,7 +55,12 @@
                                    name="remove_existing_border">
                             <label for="remove-existing-border-chk">{{ _("Remove existing border") }}</label>
                             <br />
-                            <input id="author-chk" type="checkbox" name="author" value="1">
+                            <input id="author-chk"
+                                   type="checkbox"
+                                   name="author"
+                                   value="1"
+                                   data-fills="#author-field > input"
+                                   data-fill-value="{{ request.user.username }}">
                             <label for="author-chk">{{ _("I'm this Marker author") }}</label>
                         </p>
                         <p class="upload-field" id="author-field">
@@ -63,14 +69,19 @@
                         </p>
                         <div class="form-options">
                             <p>
-                                <input id="agreement-chk" type="checkbox" name="agreement" value="1">
+                                <input id="agreement-chk"
+                                       type="checkbox"
+                                       name="agreement"
+                                       value="1"
+                                       data-enables="#submit-btn">
                                 <label for="agreement-chk">
                                     {{ _('I agree to have this content under <a target="_blank"
                                         href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">CC BY-SA 4.0</a> and I\'m aware that it can\'t be removed after other people are using it.') }}
                                 </label>
                             </p>
                         </div>
-                        <input class="submit-btn"
+                        <input id="submit-btn"
+                               class="submit-btn"
                                type="submit"
                                value="{{ _('Submit') }}"
                                disabled="disabled" />
@@ -86,24 +97,6 @@
                 return document.getElementById("inner_border").checked ? "true" : "false";
                 }
             }
-            $('#agreement-chk').click(function(){
-                if($(this).prop('checked') == true){
-                    $('input[type="submit"]').prop('disabled', false);
-                }else{
-                    $('input[type="submit"]').prop('disabled', true);
-                }
-            });
-
-            $('#author-chk').click(function(){
-                if($(this).prop('checked') == true){
-                    let user = $('#user-menu-btn')[0].innerText.replace('▾', '').trim();
-                    $('#author-field > input').val(user);
-                    $('#author-field > input').prop('readonly', true);
-                }else{
-                    $('#author-field > input').prop('readonly', false);
-                    $('#author-field > input').val("");
-                }
-            });
             </script>
         </section>
 {% endblock %}

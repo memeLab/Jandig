@@ -1,10 +1,10 @@
 <div class="modal-container">
     <div class="modal-content">
         <div id="modal-header">
-            <button id="close-modal"
-                    onclick="document.querySelector('#modal').classList.toggle('show-modal');">x</button>
+            <button id="close-modal" type="button" data-close-modal>x</button>
             {% if go_back_url %}
                 <button id="back-modal"
+                        type="button"
                         hx-get="{{ go_back_url }}"
                         hx-target="#modal"
                         hx-trigger="click">
@@ -37,28 +37,24 @@
                 (function() {
                     function startViewer() {
                         var container = document.getElementById('glb-viewer-container');
+                        if (!container) return;  // the dialog was closed before the viewer loaded
                         var viewer = GLBViewer.init(container, "{{ ar_object.source.url }}", {
                             onError: function() {
                                 container.innerHTML = '<p style="text-align:center; padding:20px;">Failed to load 3D model.</p>';
                             }
                         });
 
-                        // Cleanup on modal close button
-                        var closeBtn = document.getElementById('close-modal');
-                        if (closeBtn) {
-                            var originalOnclick = closeBtn.onclick;
-                            closeBtn.onclick = function() {
-                                viewer.dispose();
-                                if (originalOnclick) originalOnclick.call(this);
-                            };
+                        // Free the WebGL context when the dialog closes (button, Esc or backdrop)
+                        // or when HTMX swaps other content into it (e.g. the back button)
+                        var dialog = container.closest('dialog');
+                        function cleanup(evt) {
+                            if (evt.type === 'htmx:beforeSwap' && evt.detail.target !== dialog) return;
+                            viewer.dispose();
+                            dialog.removeEventListener('close', cleanup);
+                            document.body.removeEventListener('htmx:beforeSwap', cleanup);
                         }
-
-                        // Cleanup on HTMX swap (e.g. navigating away or reopening modal)
-                        document.body.addEventListener('htmx:beforeSwap', function(evt) {
-                            if (evt.detail.target && evt.detail.target.id === 'modal') {
-                                viewer.dispose();
-                            }
-                        });
+                        dialog.addEventListener('close', cleanup);
+                        document.body.addEventListener('htmx:beforeSwap', cleanup);
                     }
 
                     if (window.GLBViewer) {

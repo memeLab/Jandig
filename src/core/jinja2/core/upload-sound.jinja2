@@ -1,6 +1,7 @@
 {% extends "/core/home.jinja2" %}
 {% block extra_css %}
     <link rel="stylesheet" href="{{ static ('css/upload.css') }}">
+    <script src="{{ static('js/form-helpers.js') }}"></script>
 {% endblock %}
 {% block content %}
     <section class="upload container">
@@ -29,7 +30,12 @@
                         </p>
                         <div id="content-box"></div>
                         <p class="form-options">
-                            <input id="author-chk" type="checkbox" name="author" value="1">
+                            <input id="author-chk"
+                                   type="checkbox"
+                                   name="author"
+                                   value="1"
+                                   data-fills="#author-field > input"
+                                   data-fill-value="{{ request.user.username }}">
                             <label for="author-chk">{{ _("I'm this Sound's author") }}</label>
                         </p>
                         <p class="upload-field" id="author-field">
@@ -38,7 +44,11 @@
                         </p>
                         <div class="form-options">
                             <p>
-                                <input id="agreement-chk" type="checkbox" name="agreement" value="1">
+                                <input id="agreement-chk"
+                                       type="checkbox"
+                                       name="agreement"
+                                       value="1"
+                                       data-enables="#submit-btn">
                                 <label for="agreement-chk">
                                     {{ _('I agree to have this content under <a target="_blank"
                                         href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">CC BY-SA 4.0</a> and I\'m aware that it can\'t be removed after other people are using it.') }}
@@ -54,56 +64,22 @@
                 </div>
             </section>
             <script>
-            $('#agreement-chk').click(function(){
-                if($(this).prop('checked') == true) {
-                    $('#submit-btn').prop('disabled', false);
+            const audioTypes = ["audio/mpeg", "audio/mp3", "audio/ogg", "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"];
+            document.getElementById("id_file").addEventListener("change", function(e) {
+                const file = e.target.files[0];
+                if (!file) {
+                    return;
+                }
+                const contentBox = document.getElementById("content-box");
+                if (audioTypes.includes(file.type)) {
+                    showFilePreview(contentBox, file, "audio", "audio-preview");
                 } else {
-                    $('#submit-btn').prop('disabled', true);
+                    console.log("Invalid file type: " + file.type);
+                    alert("{{ _("Invalid file type! Only mp3 or ogg files are accepted.") }}")
+                    e.target.value = "";
+                    contentBox.replaceChildren();
                 }
             });
-
-            $('#author-chk').click(function(){
-                if($(this).prop('checked') == true){
-                    let user = "{{ request.user.username }}";
-                    $('#author-field > input').val(user);
-                    $('#author-field > input').prop('readonly', true);
-                }else{
-                    $('#author-field > input').prop('readonly', false);
-                    $('#author-field > input').val("");
-                }
-            });
-
-            $("#id_source").change(
-                function(e) {
-                    var file = e.originalEvent.srcElement.files[0];
-                    var audio_preview = null;
-                    var previewAndLoadFile = null;
-                    
-                    if (file.type === "audio/mp3" || file.type === "audio/ogg" || file.type === "audio/wav") {
-                        audio_preview = document.createElement("audio");
-                        document.getElementById("content-box").innerHTML = "";
-                        previewAndLoadFile = function() {
-                            audio_preview.src = reader.result;
-                            audio_preview.id = "audio-preview";
-                            audio_preview.controls = "controls";
-                            audio_preview.autoplay = "autoplay";
-                            document.getElementById("content-box").appendChild(audio_preview);
-                        }
-                    } else {
-                        console.log("Invalid file type: " + file.type);
-                        alert("{{ _("Invalid file type! Only mp3 or ogg files are accepted.") }}")
-                        
-                        document.getElementById("id_source").value = "";
-
-                        if (document.querySelector('#audio-preview'))
-                            document.querySelector('#audio-preview').remove();
-                    }
-
-                    var reader = new FileReader();
-                    reader.onloadend = previewAndLoadFile;
-                    reader.readAsDataURL(file);
-                }
-            );
             </script>
         </section>
 {% endblock %}

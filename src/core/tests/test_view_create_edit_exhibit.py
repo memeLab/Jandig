@@ -453,3 +453,17 @@ class TestEditExhibitView(TestCase):
         assert response.context["selected_sounds"] == "".join(
             f"{sound.id}," for sound in self.exhibit.sounds.all()
         ).rstrip(",")
+
+    def test_edit_exhibit_hidden_inputs_hold_current_ids(self):
+        self.exhibit.artworks.set([self.artwork1, self.artwork2])
+        self.exhibit.augmenteds.set([self.object1, self.object2])
+
+        url = reverse("edit-mr-exhibit", kwargs={"pk": self.exhibit.id})
+        form = self.client.get(url).context["form"]
+
+        assert sorted(form["artworks"].value().split(",")) == sorted(
+            [str(self.artwork1.id), str(self.artwork2.id)]
+        )
+        assert sorted(form["augmenteds"].value().split(",")) == sorted(
+            [str(self.object1.id), str(self.object2.id)]
+        )

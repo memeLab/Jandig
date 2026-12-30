@@ -47,19 +47,12 @@
         let field = document.getElementById('id_exhibit');
         field.style="padding: 0";
 
-        $('#id_exhibit').on('change',function(e){
-            if($(this).prop('value') != ''){
-                $('input[type="submit"]').prop('disabled', false);
-            }else{
-                $('input[type="submit"]').prop('disabled', true);
-            }
-        });
-        $('#id_exhibit').on('load',function(e){
-            if($(this).prop('value') != ''){
-                $('input[type="submit"]').prop('disabled', false);
-            }else{
-                $('input[type="submit"]').prop('disabled', true);
-            }
-        });
+        // Only the exhibit form's submit; the filter form has its own
+        const submitButton = document.querySelector('form[name="exhibit-form"] input[type="submit"]');
+        function updateSubmit() {
+            submitButton.disabled = field.value === '';
+        }
+        field.addEventListener('change', updateSubmit);
+        updateSubmit();
     </script>
 {% endblock %}

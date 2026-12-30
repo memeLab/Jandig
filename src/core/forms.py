@@ -429,14 +429,16 @@ class ExhibitForm(forms.ModelForm):
         # selections so a user who only changes name/URL doesn't end
         # up posting empty strings that clobber the data. The JS in
         # exhibit_create_*.jinja2 still rewrites the input on click.
+        # Set self.initial, not field.initial: ModelForm already filled
+        # self.initial with the model instances, and that would win.
         if self.instance.pk:
-            self.fields["artworks"].initial = ",".join(
+            self.initial["artworks"] = ",".join(
                 str(a.id) for a in self.instance.artworks.all()
             )
-            self.fields["augmenteds"].initial = ",".join(
+            self.initial["augmenteds"] = ",".join(
                 str(o.id) for o in self.instance.augmenteds.all()
             )
-            self.fields["sounds"].initial = ",".join(
+            self.initial["sounds"] = ",".join(
                 str(s.id) for s in self.instance.sounds.all()
             )
 

@@ -5,9 +5,8 @@
     <link rel="stylesheet" href="{{ static ('css/label.css') }}">
     <link rel="stylesheet" href="{{ static ('css/exhibit-detail.css') }}">
     <script src="{{ static('js/repository-pagination.js') }}"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.js"></script>
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.css" />
+    <script src="{{ static('js/modal.js') }}"></script>
+    <script src="{{ static('js/item-picker.js') }}"></script>
 {% endblock %}
 {% block content %}
     <section class="create-exhibit">
@@ -34,16 +33,26 @@
                 </div>
                 {{ form.visible_fields()[1] .errors }}
                 <h2>{{ _("Select the content") }}</h2>
-                <button id="select-objects" class="select-btn" type="button">{{ _("Select Objects") }}</button>
+                <button id="select-objects"
+                        class="select-btn"
+                        type="button"
+                        data-opens-modal="object-modal">{{ _("Select Objects") }}</button>
                 {{ form.visible_fields()[3] .as_hidden() }}
                 {{ form.visible_fields()[3] .errors }}
-                <button id="select-sounds" class="select-btn" type="button">{{ _("Select Sounds") }}</button>
+                <button id="select-sounds"
+                        class="select-btn"
+                        type="button"
+                        data-opens-modal="sound-modal">{{ _("Select Sounds") }}</button>
                 {{ form.visible_fields()[4] .as_hidden() }}
                 {{ form.visible_fields()[4] .errors }}
-                <div id="form-modal" class="modal">
-                    <div id="object-modal" class="tab">
+                <dialog id="object-modal"
+                        class="selection-modal"
+                        data-picker-input="#id_augmenteds"
+                        data-picker-multiple>
+                    <div class="selection-modal-body">
                         <div class="modal-nav-header">
-                            <button class="modal-nav-btn"
+                            <button type="button"
+                                    class="modal-nav-btn"
                                     id="previous-button-object"
                                     hx-get="/elements/"
                                     hx-vals='js:{page: next_page("object", -1), element_type: "object"}'
@@ -54,7 +63,8 @@
                                 <
                             </button>
                             <h4 class="modal-title">{{ _("Select Objects") }}</h4>
-                            <button class="modal-nav-btn"
+                            <button type="button"
+                                    class="modal-nav-btn"
                                     id="next-button-object"
                                     hx-get="/elements/"
                                     hx-vals='js:{page: next_page("object", 1), element_type: "object"}'
@@ -80,16 +90,19 @@
                         {% with repository_list = objects, element_type="object", htmx="false", page_number=1, num_pages=total_object_pages %}
                             {% include "core/components/item-list.jinja2" %}
                         {% endwith %}
-                        <a type="button"
-                           type="button"
-                           href="#close-modal"
-                           rel="modal:close"
-                           class="button select-btn next-btn"
-                           onclick="validateSubmit()">{{ _("Okay") }}</a>
+                        <button type="button"
+                                class="button select-btn next-btn"
+                                data-close-modal>{{ _("Okay") }}</button>
                     </div>
-                    <div id="sound-modal" class="tab">
+                </dialog>
+                <dialog id="sound-modal"
+                        class="selection-modal"
+                        data-picker-input="#id_sounds"
+                        data-picker-multiple>
+                    <div class="selection-modal-body">
                         <div class="modal-nav-header">
-                            <button class="modal-nav-btn"
+                            <button type="button"
+                                    class="modal-nav-btn"
                                     id="previous-button-sound"
                                     hx-get="/elements/"
                                     hx-vals='js:{page: next_page("sound", -1), element_type: "sound"}'
@@ -100,7 +113,8 @@
                                 <
                             </button>
                             <h4 class="modal-title">{{ _("Select Sounds") }}</h4>
-                            <button class="modal-nav-btn"
+                            <button type="button"
+                                    class="modal-nav-btn"
                                     id="next-button-sound"
                                     hx-get="/elements/"
                                     hx-vals='js:{page: next_page("sound", 1), element_type: "sound"}'
@@ -126,14 +140,11 @@
                         {% with repository_list = sounds, element_type="sound", htmx="false", page_number=1, num_pages=total_sound_pages %}
                             {% include "core/components/item-list.jinja2" %}
                         {% endwith %}
-                        <a type="button"
-                           type="button"
-                           href="#close-modal"
-                           rel="modal:close"
-                           class="button select-btn next-btn"
-                           onclick="validateSubmit()">{{ _("Okay") }}</a>
+                        <button type="button"
+                                class="button select-btn next-btn"
+                                data-close-modal>{{ _("Okay") }}</button>
                     </div>
-                </div>
+                </dialog>
                 <h2>{{ _("Publish content") }}</h2>
                 {{ form.non_field_errors() }}
                 {% if edit %}
@@ -146,106 +157,14 @@
             </form>
         </div>
         <script>
-        document.body.addEventListener("htmx:afterSwap", function(evt){
-            update_selected_items();
-            enable_selection();
-        });
-
-        // modal events
-        $('#select-objects').click(function(){
-            currentTab = 0;
-            $('#form-modal').modal({showClose: false});
-            showTab(currentTab);
-        })
-        $('#select-sounds').click(function(){
-            currentTab = 1;
-            $('#form-modal').modal({showClose: false});
-            showTab(currentTab);
-        })
-
-        function showTab(tabNumber){
-            let tabs = $('.tab');
-            tabs.hide();
-            $('#' + tabs[tabNumber].id).show();
-        }
-        // Validate submit button based on selected marker and object
+        // An MR exhibit needs at least one object; sounds are optional
+        const objectsInput = document.getElementById("id_augmenteds");
+        const submitButton = document.querySelector('form[name="creation-form"] input[type="submit"]');
         function validateSubmit() {
-            let selected_objects = $("#id_augmenteds");
-
-            if(selected_objects[0].value.length > 0 ){
-                $('input[type="submit"]').prop('disabled', false);
-            }else{
-                $('input[type="submit"]').prop('disabled', true);
-            }
+            submitButton.disabled = objectsInput.value.length === 0;
         }
-        // On modal close validate submit
-        $('#form-modal').on($.modal.CLOSE, function(event) {
-            validateSubmit();
-        });
-        // Initial validation
+        objectsInput.addEventListener("change", validateSubmit);
         validateSubmit();
-
-        let augmenteds = {}
-        let sounds = {}
-        selected_objects = "{{ selected_objects|default('', true) }}";
-        selected_sounds = "{{ selected_sounds|default('', true) }}";
-
-        function update_selected_items(){
-        
-            selected_objects.split(",").forEach(function(id){
-                augmenteds[id] = id
-                $("#object-"+id).css("border-bottom","3px solid #05f7ae");
-            });
-        
-            selected_sounds.split(",").forEach(function(id){
-                sounds[id] = id
-                $("#sound-"+id).css("border-bottom","3px solid #05f7ae");
-            });
-            
-        }
-        update_selected_items();
-
-        function isSelected(item) {
-            return item.css('border-bottom-style') != "none";
-        }
-        function enable_selection(){
-            $('.repository-item').click(function(){
-                let item = $(this).attr('id');
-                let item_type = item.split('-')[0];
-                let item_id = item.split('-')[1];
-
-
-                if(isSelected($(this))){
-                    $(this).css("border-bottom","none");
-
-                    if (item_type === "object")
-                        delete augmenteds[item_id];
-                    else if (item_type === "sound")
-                        delete sounds[item_id];
-                    else
-                        console.error("Unknown item type: " + item_type);
-                }else{
-                    $(this).css("border-bottom","3px solid #05f7ae");
-                    if (item_type === "object")
-                        augmenteds[item_id] = item_id;
-                    else if (item_type === "sound")
-                        sounds[item_id] = item_id;
-                    else
-                        console.error("Unknown item type: " + item_type);
-                }
-
-                selected_objects = Object.values(augmenteds).join(',');
-                selected_sounds = Object.values(sounds).join(',');
-
-                let objects_input = $('#id_augmenteds');
-                let sounds_input = $('#id_sounds');
-
-                objects_input.val(selected_objects);
-                sounds_input.val(selected_sounds);
-        });
-        }
-        enable_selection();
-        
         </script>
     </section>
 {% endblock %}
