@@ -336,7 +336,7 @@ class TestObjectEditCrossType(TestCase):
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
             response = self.client.post(reverse("convert-spritesheet"), {"source": f})
         return re.search(
-            r'name="spritesheet_token" value="([^"]+)"', response.content.decode()
+            r'name="spritesheet_token"\s+value="([^"]+)"', response.content.decode()
         ).group(1)
 
     def _upload_gif_with_spritesheet(self):
@@ -576,7 +576,7 @@ class TestSpritesheetPathsCannotBeForged(TestCase):
         with open(EXAMPLE_OBJECT_PATH, "rb") as f:
             response = self.client.post(reverse("convert-spritesheet"), {"source": f})
         token = re.search(
-            r'name="spritesheet_token" value="([^"]+)"', response.content.decode()
+            r'name="spritesheet_token"\s+value="([^"]+)"', response.content.decode()
         ).group(1)
         other_users_spritesheet = default_storage.listdir("objects/spritesheets")[1]
 
